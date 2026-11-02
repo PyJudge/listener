@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.util.Log
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -81,6 +82,7 @@ class PlaybackService : MediaSessionService() {
     private var gapJob: Job? = null
     private var recordingJob: Job? = null  // startRecordingWithGap의 Job 추적
     private var userRecordingJob: Job? = null  // 녹음 재생 Job 추적
+    private var isUserRecordingLoaded = false  // player에 원본 대신 내 녹음 파일이 로드됨
 
     // B1: Gap 타이머 시작 시간 및 전체 시간 (pause/resume용)
     private var gapStartTimeMs: Long = 0L
@@ -255,6 +257,7 @@ class PlaybackService : MediaSessionService() {
 
         player?.setMediaItem(mediaItem)
         player?.prepare()
+        isUserRecordingLoaded = false
     }
 
     fun play() {
@@ -265,16 +268,18 @@ class PlaybackService : MediaSessionService() {
     }
 
     fun pause() {
-        // B1: Gap 타이머 중이면 남은 시간 계산
-        val remainingGapTime = if (gapJob?.isActive == true && gapStartTimeMs > 0) {
-            val elapsed = System.currentTimeMillis() - gapStartTimeMs
-            maxOf(0L, gapTotalDurationMs - elapsed)
-        } else {
-            0L
-        }
+        val stateBeforePause = stateMachine.state.value
+        if (stateBeforePause == LearningState.Paused) return
+
+        // B1: Gap 중이면 남은 시간 계산 (Gap 타이머 / 녹음+Gap 타이머 공통)
+        val remainingGapTime = remainingGapTimeMs()
 
         gapJob?.cancel()
+        gapJob = null
+        // 참조는 남겨둠: 청크 이동 시 cancelPendingOperations()가 join으로 종료를 기다릴 수 있도록
         recordingJob?.cancel()
+        // 녹음 재생 대기 Job이 player 일시정지를 "재생 완료"로 오인하지 않도록 취소
+        userRecordingJob?.cancel()
         stopPositionMonitoring()
 
         // 현재 재생 위치 저장 (HIGH 버그 수정)
@@ -282,12 +287,16 @@ class PlaybackService : MediaSessionService() {
         player?.pause()
 
         // B1: Gap 상태면 남은 시간 저장, 아니면 재생 위치 저장
-        val isInGap = stateMachine.state.value == LearningState.Gap ||
-                      stateMachine.state.value == LearningState.GapWithRecording
-        if (isInGap) {
-            stateMachine.pauseWithGapTime(remainingGapTime)
-        } else {
-            stateMachine.pause(currentPosition)
+        when (stateBeforePause) {
+            LearningState.Gap -> stateMachine.pauseWithGapTime(remainingGapTime)
+            LearningState.GapWithRecording -> {
+                // B2: 녹음도 함께 일시정지 (재개 시 같은 파일에 이어서 녹음)
+                if (recordingManager.isCurrentlyRecording()) {
+                    recordingManager.pauseRecording()
+                }
+                stateMachine.pauseWithGapTime(remainingGapTime)
+            }
+            else -> stateMachine.pause(currentPosition)
         }
 
         updatePlaybackState { copy(isPlaying = false, learningState = LearningState.Paused) }
@@ -298,14 +307,24 @@ class PlaybackService : MediaSessionService() {
         val resumeResult = stateMachine.resumeWithGapInfo()
 
         when (stateMachine.state.value) {
-            is LearningState.Gap, is LearningState.GapWithRecording -> {
-                // B1: 남은 Gap 시간이 있으면 해당 시간부터 타이머 시작
-                val remainingTime = if (resumeResult.wasInGap && resumeResult.remainingGapTimeMs > 0) {
-                    resumeResult.remainingGapTimeMs
-                } else {
-                    null  // 처음부터 시작
+            is LearningState.Gap -> {
+                // B1: 남은 Gap 시간부터 타이머 재개
+                startGapTimer(resumeResult.remainingGapTimeOrNull())
+            }
+            is LearningState.GapWithRecording -> {
+                // 녹음 없이 Gap 타이머만 돌리면 LRLR 순서가 깨지므로 녹음+Gap으로 재개
+                val continueRecording = when {
+                    recordingManager.isPaused() -> recordingManager.resumeRecording()
+                    else -> recordingManager.isCurrentlyRecording()
                 }
-                startGapTimer(remainingTime)
+                startRecordingWithGap(
+                    remainingTimeMs = resumeResult.remainingGapTimeOrNull(),
+                    continueExistingRecording = continueRecording
+                )
+            }
+            is LearningState.PlaybackRecording -> {
+                // 내 녹음 재생 중 일시정지했던 위치부터 다시 재생
+                playUserRecording(startPositionMs = stateMachine.getPausedPositionMs())
             }
             else -> {
                 val resumePosition = stateMachine.getPausedPositionMs()
@@ -339,7 +358,8 @@ class PlaybackService : MediaSessionService() {
         serviceScope.launch {
             navigationMutex.withLock {
                 if (currentChunkIndex < chunks.size - 1) {
-                    cancelPendingOperations()
+                    // 청크 이동은 즉시, 이전 청크의 녹음 정리는 뒤에서
+                    val cleanup = detachPendingOperations()
                     currentChunkIndex++
                     stateMachine.onChunkChanged(currentChunkIndex)  // 반복 카운터 리셋
                     stateMachine.stop()
@@ -352,6 +372,7 @@ class PlaybackService : MediaSessionService() {
                         )
                     }
                     saveProgress()
+                    serviceScope.launch { cleanup() }
                 }
             }
         }
@@ -361,7 +382,8 @@ class PlaybackService : MediaSessionService() {
         serviceScope.launch {
             navigationMutex.withLock {
                 if (currentChunkIndex > 0) {
-                    cancelPendingOperations()
+                    // 청크 이동은 즉시, 이전 청크의 녹음 정리는 뒤에서
+                    val cleanup = detachPendingOperations()
                     currentChunkIndex--
                     stateMachine.onChunkChanged(currentChunkIndex)  // 반복 카운터 리셋
                     stateMachine.stop()
@@ -374,6 +396,7 @@ class PlaybackService : MediaSessionService() {
                         )
                     }
                     saveProgress()
+                    serviceScope.launch { cleanup() }
                 }
             }
         }
@@ -397,7 +420,8 @@ class PlaybackService : MediaSessionService() {
         serviceScope.launch {
             navigationMutex.withLock {
                 if (index in chunks.indices) {
-                    cancelPendingOperations()
+                    // 청크 이동은 즉시, 이전 청크의 녹음 정리는 뒤에서
+                    val cleanup = detachPendingOperations()
                     currentChunkIndex = index
                     stateMachine.onChunkChanged(currentChunkIndex)  // 반복 카운터 리셋
                     stateMachine.stop()
@@ -410,6 +434,7 @@ class PlaybackService : MediaSessionService() {
                         )
                     }
                     saveProgress()
+                    serviceScope.launch { cleanup() }
                 }
             }
         }
@@ -439,6 +464,12 @@ class PlaybackService : MediaSessionService() {
 
     private fun playCurrentChunk() {
         val chunk = chunks.getOrNull(currentChunkIndex) ?: return
+        // 녹음 재생 중 일시정지 후 청크 이동 시 원본 오디오로 복원
+        if (isUserRecordingLoaded) {
+            player?.setMediaItem(MediaItem.fromUri(audioUri))
+            player?.prepare()
+            isUserRecordingLoaded = false
+        }
         currentChunkEndMs = chunk.endMs
         player?.seekTo(chunk.startMs)
         player?.play()
@@ -469,6 +500,34 @@ class PlaybackService : MediaSessionService() {
      *
      * BUG-C4 Fix: PlaybackController에서 호출 가능하도록 suspend fun으로 노출
      */
+    /**
+     * 진행 중인 작업을 즉시 멈추고, 녹음 정리(stop + 불완전 파일 삭제)는 반환된 함수로 미룸
+     * - 청크 이동이 MediaRecorder 정지를 기다리지 않도록 하기 위함
+     * - 정리 작업은 취소된 Job이 끝나길 기다린 뒤 이전 청크의 녹음만 삭제
+     */
+    private fun detachPendingOperations(): suspend () -> Unit {
+        gapJob?.cancel()
+        gapJob = null
+        gapStartTimeMs = 0L
+        val oldRecordingJob = recordingJob?.also { it.cancel() }
+        recordingJob = null
+        val oldUserRecordingJob = userRecordingJob?.also { it.cancel() }
+        userRecordingJob = null
+        stopPositionMonitoring()
+
+        val oldSourceId = sourceId
+        val oldChunkIndex = currentChunkIndex
+        return {
+            oldRecordingJob?.join()
+            oldUserRecordingJob?.join()
+            // 그 사이 새 청크 녹음이 시작됐으면 건드리지 않음
+            if (recordingManager.isRecordingFor(oldSourceId, oldChunkIndex)) {
+                recordingManager.stopRecording()
+                recordingManager.deleteRecording(oldSourceId, oldChunkIndex)
+            }
+        }
+    }
+
     suspend fun cancelPendingOperations() {
         // Gap 타이머 취소
         gapJob?.cancel()
@@ -564,25 +623,55 @@ class PlaybackService : MediaSessionService() {
         val gapDuration = remainingTimeMs ?: fullGapDuration
 
         // B1: 타이머 시작 시간 및 전체 시간 기록
-        gapStartTimeMs = System.currentTimeMillis()
+        gapStartTimeMs = SystemClock.elapsedRealtime()
         gapTotalDurationMs = gapDuration
 
         Log.d("PlaybackService", "startGapTimer: duration=${gapDuration}ms (remaining=${remainingTimeMs != null})")
 
         gapJob = serviceScope.launch {
             delay(gapDuration)
+            gapStartTimeMs = 0L
             onChunkPlaybackComplete()
         }
     }
 
-    private fun startRecordingWithGap() {
+    /**
+     * Gap 중 남은 시간 계산
+     * - 녹음 시작 대기 중이라 타이머가 아직 시작 안 됐으면 전체 시간
+     */
+    private fun remainingGapTimeMs(): Long {
+        if (gapStartTimeMs <= 0L) return gapTotalDurationMs
+        val elapsed = SystemClock.elapsedRealtime() - gapStartTimeMs
+        return maxOf(0L, gapTotalDurationMs - elapsed)
+    }
+
+    private fun ResumeResult.remainingGapTimeOrNull(): Long? =
+        if (wasInGap) remainingGapTimeMs else null  // Gap 정보 없으면 처음부터
+
+    /**
+     * 녹음 + Gap 타이머 시작
+     * @param remainingTimeMs 남은 시간 (null이면 전체 시간으로 시작)
+     * @param continueExistingRecording true면 새로 녹음하지 않고 일시정지에서 재개된 녹음을 이어감
+     */
+    private fun startRecordingWithGap(
+        remainingTimeMs: Long? = null,
+        continueExistingRecording: Boolean = false
+    ) {
+        recordingJob?.cancel()  // 중복 실행 방지
+
         val chunk = chunks.getOrNull(currentChunkIndex) ?: return
-        val gapDuration = (chunk.durationMs * (1 + stateMachine.getSettings().gapRatio)).toLong()
+        val fullGapDuration = (chunk.durationMs * (1 + stateMachine.getSettings().gapRatio)).toLong()
+        val gapDuration = remainingTimeMs ?: fullGapDuration
         val targetChunkIndex = currentChunkIndex  // 현재 청크 인덱스 캡처
+
+        // B1: 녹음 시작 전 일시정지돼도 남은 시간을 알 수 있도록 전체 시간 먼저 기록
+        gapStartTimeMs = 0L
+        gapTotalDurationMs = gapDuration
 
         // Job 저장하여 청크 전환 시 취소 가능하도록 함 (CRITICAL 버그 수정)
         recordingJob = serviceScope.launch {
-            val success = recordingManager.startRecording(sourceId, targetChunkIndex)
+            val success = continueExistingRecording ||
+                recordingManager.startRecording(sourceId, targetChunkIndex)
             if (!success) {
                 // 녹음 실패 시 불완전 파일 삭제 (MEDIUM 버그 수정)
                 recordingManager.deleteRecording(sourceId, targetChunkIndex)
@@ -600,7 +689,10 @@ class PlaybackService : MediaSessionService() {
                     updatePlaybackState { copy(learningState = stateMachine.state.value) }
                 }
             }
+            // 녹음 준비 시간은 Gap에서 제외하고 여기서부터 시간 측정
+            gapStartTimeMs = SystemClock.elapsedRealtime()
             delay(gapDuration)
+            gapStartTimeMs = 0L
             if (success) {
                 recordingManager.stopRecording()
             }
@@ -611,7 +703,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private fun playUserRecording() {
+    private fun playUserRecording(startPositionMs: Long = 0L) {
         val recordingPath = recordingManager.getRecordingPath(sourceId, currentChunkIndex)
         if (recordingPath != null) {
             Log.d("PlaybackService", "playUserRecording: $recordingPath")
@@ -620,6 +712,7 @@ class PlaybackService : MediaSessionService() {
 
             player?.setMediaItem(MediaItem.fromUri(recordingPath))
             player?.prepare()
+            isUserRecordingLoaded = true
 
             userRecordingJob = serviceScope.launch {
                 try {
@@ -631,6 +724,9 @@ class PlaybackService : MediaSessionService() {
                     }
 
                     if (player?.playbackState == Player.STATE_READY) {
+                        if (startPositionMs > 0) {
+                            player?.seekTo(startPositionMs)
+                        }
                         player?.play()
 
                         // Wait for playback to start
@@ -655,10 +751,14 @@ class PlaybackService : MediaSessionService() {
                     if (currentChunkIndex == targetChunkIndex) {
                         player?.setMediaItem(MediaItem.fromUri(originalAudioUri))
                         player?.prepare()
+                        isUserRecordingLoaded = false
                         onChunkPlaybackComplete()
                     }
                 } finally {
-                    userRecordingJob = null
+                    // 일시정지 후 재개로 새 Job이 이미 할당됐으면 덮어쓰지 않음
+                    if (userRecordingJob === coroutineContext[Job]) {
+                        userRecordingJob = null
+                    }
                 }
             }
         } else {
@@ -681,7 +781,8 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            updatePlaybackState { copy(isPlaying = isPlaying) }
+            // 버퍼링/prepare 중에도 재생 의도가 있으면 재생 중으로 표시
+            updatePlaybackState { copy(isPlaying = isPlaying || player?.playWhenReady == true) }
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -700,7 +801,22 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun updatePlaybackState(update: PlaybackState.() -> PlaybackState) {
-        _playbackState.value = _playbackState.value.update()
+        val newState = _playbackState.value.update()
+        // Gap/녹음 중에는 player가 멈춰 있어도 학습은 진행 중
+        // (isPlaying=false로 두면 재생 버튼이 play()를 호출해 Gap 타이머가 살아있는 채로 청크를 처음부터 재생)
+        _playbackState.value = if (newState.learningState.isPlayerIdleByDesign()) {
+            newState.copy(isPlaying = true)
+        } else {
+            newState
+        }
+    }
+
+    private fun LearningState.isPlayerIdleByDesign(): Boolean = when (this) {
+        LearningState.Gap,
+        LearningState.GapWithRecording,
+        LearningState.Recording,
+        LearningState.PlaybackRecording -> true
+        else -> false
     }
 
     fun hasRecordPermission(): Boolean {

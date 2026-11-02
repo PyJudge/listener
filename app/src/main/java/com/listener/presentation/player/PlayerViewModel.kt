@@ -316,6 +316,16 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 청크 목록에서 탭한 청크로 즉시 이동 (debounce 없음)
+     * - seekBar 드래그처럼 연속 입력이 아니므로 바로 반응해야 함
+     */
+    fun jumpToChunk(index: Int) {
+        Log.d(TAG, "jumpToChunk($index)")
+        seekJob?.cancel()
+        playbackController.seekToChunk(index)
+    }
+
     fun setRepeatCount(count: Int) {
         Log.d(TAG, "setRepeatCount($count)")
         val newSettings = playbackState.value.settings.copy(repeatCount = count.coerceIn(1, 5))

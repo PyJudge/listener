@@ -333,6 +333,10 @@ class RecordingManager @Inject constructor(
 
     fun isCurrentlyRecording(): Boolean = isRecording
 
+    /** 지금 녹음 중인 파일이 해당 청크의 녹음인지 (일시정지 상태 포함) */
+    fun isRecordingFor(sourceId: String, chunkIndex: Int): Boolean =
+        isRecording && currentFilePath == getRecordingFile(sourceId, chunkIndex).absolutePath
+
     /**
      * B2: 녹음 일시정지 상태 확인
      */

@@ -246,7 +246,7 @@ fun FullScreenPlayerScreen(
                             isPeeking = peekingChunkIndex == index,
                             hasRecording = viewModel.hasRecording(index),
                             fontSize = appSettings.chunkFontSize,
-                            onTap = { viewModel.seekToChunk(index) },
+                            onTap = { viewModel.jumpToChunk(index) },
                             onPeekStart = { peekingChunkIndex = index },
                             onPeekEnd = { peekingChunkIndex = null },
                             onPlayRecording = { viewModel.playRecording(index) }
