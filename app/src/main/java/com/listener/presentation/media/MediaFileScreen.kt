@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material3.AlertDialog
@@ -70,6 +71,14 @@ fun MediaFileScreen(
                         text = "Media Files",
                         style = MaterialTheme.typography.headlineMedium
                     )
+                },
+                actions = {
+                    IconButton(onClick = { filePicker.launch(arrayOf("audio/*")) }) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Import Audio"
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
