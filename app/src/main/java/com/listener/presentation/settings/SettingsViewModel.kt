@@ -107,6 +107,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setSplitLongChunks(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setSplitLongChunks(enabled)
+        }
+    }
+
+    fun setMaxChunkDuration(seconds: Float) {
+        viewModelScope.launch {
+            settingsRepository.setMaxChunkMs((seconds * 1000).toLong())
+        }
+    }
+
     fun setChunkFontSize(size: Int) {
         viewModelScope.launch {
             settingsRepository.setChunkFontSize(size)

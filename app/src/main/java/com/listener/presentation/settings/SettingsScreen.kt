@@ -167,6 +167,29 @@ fun SettingsScreen(
             }
 
             item {
+                SettingsSwitchItem(
+                    title = "Split Long Chunks",
+                    subtitle = "마침표가 없어 길어진 청크를 쉼 지점에서 분할 (앱 재시작 시 적용)",
+                    checked = settings.splitLongChunks,
+                    onCheckedChange = { viewModel.setSplitLongChunks(it) }
+                )
+            }
+
+            if (settings.splitLongChunks) {
+                item {
+                    SettingsSliderItem(
+                        title = "Maximum Chunk Duration",
+                        subtitle = "앱 재시작 시 적용",
+                        value = settings.maxChunkMs / 1000f,
+                        valueRange = 10f..30f,
+                        steps = 3,
+                        valueLabel = "${settings.maxChunkMs / 1000}s",
+                        onValueChange = { viewModel.setMaxChunkDuration(it) }
+                    )
+                }
+            }
+
+            item {
                 SettingsSliderItem(
                     title = "Chunk Font Size",
                     subtitle = "청크 텍스트 크기",

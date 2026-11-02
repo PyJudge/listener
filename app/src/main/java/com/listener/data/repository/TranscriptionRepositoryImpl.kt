@@ -318,13 +318,16 @@ class TranscriptionRepositoryImpl @Inject constructor(
                 transcriptionProgress = 1f
             )
 
+            val chunkSettings = settings.toChunkSettings()
             val chunks = chunkingUseCase.process(
                 whisperResult = whisperResult,
-                sentenceOnly = ChunkSettings.DEFAULT.sentenceOnly,
-                minChunkMs = ChunkSettings.DEFAULT.minChunkMs
+                sentenceOnly = chunkSettings.sentenceOnly,
+                minChunkMs = chunkSettings.minChunkMs,
+                maxChunkMs = chunkSettings.maxChunkMs
             )
 
             saveChunks(sourceId, chunks)
+            saveChunkSettings(sourceId, chunkSettings)
 
             // 전사 성공 시 에피소드를 읽음 처리 (new 표시 제거)
             podcastRepository.markEpisodeAsRead(sourceId)
@@ -523,7 +526,8 @@ class TranscriptionRepositoryImpl @Inject constructor(
         val entity = chunkSettingsDao.getSettings(sourceId) ?: return null
         return ChunkSettings(
             sentenceOnly = entity.sentenceOnly,
-            minChunkMs = entity.minChunkMs
+            minChunkMs = entity.minChunkMs,
+            maxChunkMs = entity.maxChunkMs
         )
     }
 
@@ -532,6 +536,7 @@ class TranscriptionRepositoryImpl @Inject constructor(
             sourceId = sourceId,
             sentenceOnly = settings.sentenceOnly,
             minChunkMs = settings.minChunkMs,
+            maxChunkMs = settings.maxChunkMs,
             updatedAt = System.currentTimeMillis()
         )
         chunkSettingsDao.insertSettings(entity)

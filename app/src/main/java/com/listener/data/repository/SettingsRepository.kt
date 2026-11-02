@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.listener.BuildConfig
+import com.listener.domain.model.ChunkSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -27,6 +28,8 @@ data class AppSettings(
     val transcriptionLanguage: String = "en",
     val minChunkMs: Long = 1200L,
     val sentenceOnly: Boolean = true,
+    val splitLongChunks: Boolean = true,
+    val maxChunkMs: Long = 15000L,
     val skipPreprocessingForSmallFiles: Boolean = true,
 
     // Display
@@ -36,6 +39,12 @@ data class AppSettings(
     val transcriptionProvider: String = "groq", // "groq" | "openai"
     val openAiApiKey: String = "",
     val groqApiKey: String = ""
+)
+
+fun AppSettings.toChunkSettings() = ChunkSettings(
+    sentenceOnly = sentenceOnly,
+    minChunkMs = minChunkMs,
+    maxChunkMs = if (splitLongChunks) maxChunkMs else 0L
 )
 
 @Singleton
@@ -50,6 +59,8 @@ class SettingsRepository @Inject constructor(
         val TRANSCRIPTION_LANGUAGE = stringPreferencesKey("transcription_language")
         val MIN_CHUNK_MS = longPreferencesKey("min_chunk_ms")
         val SENTENCE_ONLY = booleanPreferencesKey("sentence_only")
+        val SPLIT_LONG_CHUNKS = booleanPreferencesKey("split_long_chunks")
+        val MAX_CHUNK_MS = longPreferencesKey("max_chunk_ms")
         val SKIP_PREPROCESSING = booleanPreferencesKey("skip_preprocessing_for_small_files")
         val CHUNK_FONT_SIZE = intPreferencesKey("chunk_font_size")
         val TRANSCRIPTION_PROVIDER = stringPreferencesKey("transcription_provider")
@@ -69,6 +80,8 @@ class SettingsRepository @Inject constructor(
                 transcriptionLanguage = prefs[Keys.TRANSCRIPTION_LANGUAGE] ?: "en",
                 minChunkMs = prefs[Keys.MIN_CHUNK_MS] ?: 1200L,
                 sentenceOnly = prefs[Keys.SENTENCE_ONLY] ?: true,
+                splitLongChunks = prefs[Keys.SPLIT_LONG_CHUNKS] ?: true,
+                maxChunkMs = prefs[Keys.MAX_CHUNK_MS] ?: 15000L,
                 skipPreprocessingForSmallFiles = prefs[Keys.SKIP_PREPROCESSING] ?: true,
                 chunkFontSize = prefs[Keys.CHUNK_FONT_SIZE] ?: 16,
                 transcriptionProvider = prefs[Keys.TRANSCRIPTION_PROVIDER] ?: "groq",
@@ -111,6 +124,20 @@ class SettingsRepository @Inject constructor(
     suspend fun setSentenceOnly(enabled: Boolean) {
         dataStore.edit {
             it[Keys.SENTENCE_ONLY] = enabled
+            it[Keys.PENDING_RECHUNK] = true
+        }
+    }
+
+    suspend fun setSplitLongChunks(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.SPLIT_LONG_CHUNKS] = enabled
+            it[Keys.PENDING_RECHUNK] = true
+        }
+    }
+
+    suspend fun setMaxChunkMs(ms: Long) {
+        dataStore.edit {
+            it[Keys.MAX_CHUNK_MS] = ms.coerceIn(10000L, 30000L)
             it[Keys.PENDING_RECHUNK] = true
         }
     }

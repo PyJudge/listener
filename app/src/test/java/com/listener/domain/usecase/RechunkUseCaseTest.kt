@@ -53,7 +53,7 @@ class RechunkUseCaseTest {
 
         assertTrue(result is RechunkResult.Success)
         assertEquals(existingChunks, (result as RechunkResult.Success).chunks)
-        verify(chunkingUseCase, never()).process(any(), any(), any())
+        verify(chunkingUseCase, never()).process(any(), any(), any(), any())
     }
 
     @Test
@@ -94,7 +94,7 @@ class RechunkUseCaseTest {
         whenever(transcriptionRepository.getChunks(sourceId)).thenReturn(existingChunks)
         whenever(recordingManager.hasRecording(sourceId, 0)).thenReturn(true)
         whenever(transcriptionRepository.getTranscription(sourceId)).thenReturn(whisperResult)
-        whenever(chunkingUseCase.process(whisperResult, false, 1000)).thenReturn(newChunks)
+        whenever(chunkingUseCase.process(whisperResult, false, 1000, 0)).thenReturn(newChunks)
 
         val result = rechunkUseCase.execute(sourceId, newSettings, deleteRecordings = true)
 
@@ -138,7 +138,7 @@ class RechunkUseCaseTest {
         whenever(transcriptionRepository.getChunks(sourceId)).thenReturn(existingChunks)
         whenever(recordingManager.hasRecording(sourceId, 0)).thenReturn(false)
         whenever(transcriptionRepository.getTranscription(sourceId)).thenReturn(whisperResult)
-        whenever(chunkingUseCase.process(whisperResult, false, 1000)).thenReturn(newChunks)
+        whenever(chunkingUseCase.process(whisperResult, false, 1000, 0)).thenReturn(newChunks)
 
         val result = rechunkUseCase.execute(sourceId, newSettings, deleteRecordings = false)
 

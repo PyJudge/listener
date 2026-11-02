@@ -25,17 +25,22 @@ class ChunkingUseCase @Inject constructor(
     private val timestampAssigner: TimestampAssigner
 ) {
 
+    private val longChunkSplitter = LongChunkSplitter(aligner)
+
     /**
      * Whisper 결과를 청크로 분할합니다.
      *
      * 2단계 파이프라인 알고리즘:
      * 1단계: 세그먼트별 타임스탬프 매칭 → 타임스탬프가 붙은 조각 생성
      * 2단계: 조각 병합하여 완전한 문장(Chunk) 생성
+     *
+     * @param maxChunkMs 0보다 크면 이 길이를 넘는 Chunk를 강제 분할 (0 = 사용 안 함)
      */
     fun process(
         whisperResult: WhisperResult,
         sentenceOnly: Boolean = true,
-        minChunkMs: Long = 1200L
+        minChunkMs: Long = 1200L,
+        maxChunkMs: Long = 0L
     ): List<Chunk> {
         val allWords = duplicateRemover.removeDuplicates(whisperResult.words)
         val segments = whisperResult.segments
@@ -205,7 +210,10 @@ class ChunkingUseCase @Inject constructor(
             }
         }
 
-        return chunkMerger.merge(rawChunks, minChunkMs)
+        val merged = chunkMerger.merge(rawChunks, minChunkMs)
+
+        // 마침표 누락으로 길어진 Chunk 강제 분할 (병합 이후에 해야 다시 합쳐지지 않음)
+        return longChunkSplitter.split(merged, allWords, segments, maxChunkMs, minChunkMs)
     }
 
     /**

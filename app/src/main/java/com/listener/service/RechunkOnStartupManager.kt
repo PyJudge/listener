@@ -3,7 +3,7 @@ package com.listener.service
 import android.util.Log
 import com.listener.data.local.db.dao.TranscriptionDao
 import com.listener.data.repository.SettingsRepository
-import com.listener.domain.model.ChunkSettings
+import com.listener.data.repository.toChunkSettings
 import com.listener.domain.usecase.RechunkUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,10 +56,7 @@ class RechunkOnStartupManager @Inject constructor(
 
         try {
             val appSettings = settingsRepository.settings.first()
-            val chunkSettings = ChunkSettings(
-                sentenceOnly = appSettings.sentenceOnly,
-                minChunkMs = appSettings.minChunkMs
-            )
+            val chunkSettings = appSettings.toChunkSettings()
 
             transcriptions.forEach { transcription ->
                 Log.d(TAG, "Rechunking: ${transcription.sourceId}")

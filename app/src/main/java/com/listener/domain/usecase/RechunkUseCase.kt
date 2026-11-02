@@ -69,7 +69,8 @@ class RechunkUseCase @Inject constructor(
         val newChunks = chunkingUseCase.process(
             whisperResult = whisperResult,
             sentenceOnly = newSettings.sentenceOnly,
-            minChunkMs = newSettings.minChunkMs
+            minChunkMs = newSettings.minChunkMs,
+            maxChunkMs = newSettings.maxChunkMs
         )
 
         // 8. 새 chunk 저장
