@@ -172,6 +172,8 @@ class TranscriptionRepositoryImpl @Inject constructor(
             val existingChunks = getChunks(sourceId)
             if (existingChunks.isNotEmpty()) {
                 Log.d(TAG, "Already transcribed, skipping: $sourceId")
+                // 이미 전사된 에피소드를 다시 열어도 new 표시를 지운다 (새 전사 성공 경로와 동일)
+                podcastRepository.markEpisodeAsRead(sourceId)
                 _transcriptionState.value = TranscriptionState.Complete(
                     sourceId = sourceId,
                     chunkCount = existingChunks.size
