@@ -1,5 +1,9 @@
 package com.listener.presentation.components
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import com.listener.presentation.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -41,6 +45,7 @@ fun ContentBottomSheet(
     durationMs: Long?,
     pubDate: Long?,
     onDismiss: () -> Unit,
+    artworkUrl: String? = null,
     onStartLearning: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
@@ -49,10 +54,20 @@ fun ContentBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 6.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(MaterialTheme.colorScheme.outline)
+            )
+        }
     ) {
         ContentBottomSheetContent(
+            artworkUrl = artworkUrl,
             title = title,
             subtitle = subtitle,
             description = description,
@@ -68,6 +83,7 @@ fun ContentBottomSheet(
 @Composable
 private fun ContentBottomSheetContent(
     title: String,
+    artworkUrl: String? = null,
     subtitle: String,
     description: String?,
     durationMs: Long?,
@@ -84,16 +100,32 @@ private fun ContentBottomSheetContent(
     ) {
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Subtitle (podcast name)
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (artworkUrl != null) {
+                Artwork(imageUrl = artworkUrl, size = 56)
+                Spacer(modifier = Modifier.width(14.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val metaInfo = buildMetaInfo(durationMs, pubDate)
+                if (metaInfo.isNotEmpty()) {
+                    Text(
+                        text = metaInfo,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Title
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
@@ -101,39 +133,14 @@ private fun ContentBottomSheetContent(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Duration and Date
-        val metaInfo = buildMetaInfo(durationMs, pubDate)
-        if (metaInfo.isNotEmpty()) {
-            Text(
-                text = metaInfo,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
         // Description - scrollable with larger height
         if (!description.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(20.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Clean HTML tags from description
             val cleanDescription = description.replace(Regex("<[^>]*>"), "").trim()
-            val scrollState = rememberScrollState()
-
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 150.dp, max = 300.dp)
-                    .verticalScroll(scrollState)
-            ) {
-                Text(
-                    text = cleanDescription,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            ExpandableText(text = cleanDescription, collapsedLines = 6)
         }
 
         Spacer(modifier = Modifier.height(32.dp))
@@ -147,26 +154,25 @@ private fun ContentBottomSheetContent(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        ListenerButton(
-            text = "플레이리스트에 추가",
-            onClick = onAddToPlaylist,
-            icon = AppIcons.PlaylistAdd,
-            style = ButtonStyle.Outline,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        if (onAddToQueue != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ListenerButton(
-                text = "전사 대기열에 추가",
-                onClick = onAddToQueue,
-                icon = AppIcons.Queue,
+                text = "플레이리스트",
+                onClick = onAddToPlaylist,
+                icon = AppIcons.PlaylistAdd,
                 style = ButtonStyle.Outline,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.weight(1f)
             )
+            if (onAddToQueue != null) {
+                ListenerButton(
+                    text = "대기열",
+                    onClick = onAddToQueue,
+                    icon = AppIcons.Queue,
+                    style = ButtonStyle.Outline,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }

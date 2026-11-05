@@ -7,6 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButton
@@ -95,7 +98,10 @@ fun MainScreen(
     ) { paddingValues ->
         ListenerNavHost(
             navController = navController,
-            modifier = Modifier.padding(paddingValues),
+            // 위쪽 인셋은 각 화면이 직접 처리한다 (아트워크 톤이 상태바 아래까지 이어지도록)
+            modifier = Modifier
+                .padding(bottom = paddingValues.calculateBottomPadding())
+                .consumeWindowInsets(WindowInsets.navigationBars),
             onNavigateToPlayer = { sourceId ->
                 navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId))
             }

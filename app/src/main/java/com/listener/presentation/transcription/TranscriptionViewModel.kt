@@ -3,6 +3,8 @@ package com.listener.presentation.transcription
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.listener.data.local.db.dao.LocalFileDao
+import com.listener.data.local.db.dao.PodcastDao
 import com.listener.data.repository.SettingsRepository
 import com.listener.domain.repository.TranscriptionRepository
 import com.listener.domain.repository.TranscriptionState
@@ -26,7 +28,10 @@ data class TranscriptionUiState(
     val preprocessProgress: Float = 0f,
     val transcriptionProgress: Float = 0f,
     val chunkCount: Int = 0,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // 화면 표시용 (읽기 전용 조회)
+    val title: String? = null,
+    val artworkUrl: String? = null
 ) {
     // 진행률 분배: 다운로드 15%, 압축 15%, 전사 55%, 처리 15%
     val overallProgress: Float
@@ -45,7 +50,9 @@ data class TranscriptionUiState(
 class TranscriptionViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val transcriptionRepository: TranscriptionRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val podcastDao: PodcastDao,
+    private val localFileDao: LocalFileDao
 ) : ViewModel() {
 
     val sourceId: String = savedStateHandle.get<String>("sourceId") ?: ""
@@ -59,6 +66,23 @@ class TranscriptionViewModel @Inject constructor(
             transcriptionRepository.transcriptionState.collect { state ->
                 // 이 sourceId에 해당하는 상태만 처리
                 updateUiState(state)
+            }
+        }
+
+        // 제목/아트워크 조회 (표시용, 실패해도 무시)
+        if (sourceId.isNotBlank()) {
+            viewModelScope.launch {
+                runCatching {
+                    val episode = podcastDao.getEpisode(sourceId)
+                    if (episode != null) {
+                        val artwork = podcastDao.getSubscription(episode.feedUrl)?.artworkUrl
+                        _uiState.update { it.copy(title = episode.title, artworkUrl = artwork) }
+                    } else {
+                        localFileDao.getFile(sourceId)?.let { file ->
+                            _uiState.update { it.copy(title = file.displayName) }
+                        }
+                    }
+                }
             }
         }
 
@@ -120,7 +144,9 @@ class TranscriptionViewModel @Inject constructor(
     }
 
     fun retry() {
-        _uiState.update { TranscriptionUiState(step = UiTranscriptionStep.IDLE) }
+        _uiState.update {
+            TranscriptionUiState(step = UiTranscriptionStep.IDLE, title = it.title, artworkUrl = it.artworkUrl)
+        }
         viewModelScope.launch {
             val language = settingsRepository.settings.first().transcriptionLanguage
             transcriptionRepository.startTranscription(sourceId, language)

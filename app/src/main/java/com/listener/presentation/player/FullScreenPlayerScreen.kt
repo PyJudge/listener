@@ -1,5 +1,15 @@
 package com.listener.presentation.player
 
+import com.listener.presentation.components.Artwork
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.rememberCoroutineScope
+import com.listener.presentation.theme.ListenerEase
+import com.listener.presentation.theme.artworkTone
+import kotlinx.coroutines.launch
 import com.listener.presentation.theme.AppIcons
 import android.Manifest
 import android.widget.Toast
@@ -94,7 +104,6 @@ import kotlin.math.roundToInt
 
 // 색상 별칭 (테마 색상 사용)
 private val AccentColor: Color @Composable get() = Accent
-private val SurfaceDarkBg: Color @Composable get() = Ground
 
 @Composable
 fun FullScreenPlayerScreen(
@@ -184,17 +193,55 @@ fun FullScreenPlayerScreen(
         peekingChunkIndex = null
     }
 
+    // 아트워크 색을 깐 바탕. 위쪽을 아래로 끌어내리면 닫힌다.
+    val tone = artworkTone(playbackState.artworkUrl, darkAmount = 0.32f, lightAmount = 0.2f)
+    val scope = rememberCoroutineScope()
+    val dragOffset = remember { Animatable(0f) }
+    val dismissThreshold = with(LocalDensity.current) { 140.dp.toPx() }
+    val dismissDrag = rememberDraggableState { delta ->
+        scope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SurfaceDarkBg)
+            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+            .clip(RoundedCornerShape(if (dragOffset.value > 0f) 28.dp else 0.dp))
+            .background(tone)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
         ) {
-            // Header
+            // 끌어내리기 손잡이 + 머리글 영역이 닫기 제스처를 받는다
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .draggable(
+                        state = dismissDrag,
+                        orientation = Orientation.Vertical,
+                        onDragStopped = { velocity ->
+                            if (dragOffset.value > dismissThreshold || velocity > 2200f) {
+                                onNavigateBack()
+                            } else {
+                                dragOffset.animateTo(0f, tween(240, easing = ListenerEase))
+                            }
+                        }
+                    )
+            ) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(Ink.copy(alpha = 0.25f))
+                            .align(Alignment.CenterHorizontally)
+                    )
             ModernHeader(
                 title = playbackState.title,
+                artworkUrl = playbackState.artworkUrl,
                 subtitle = playbackState.subtitle,
                 currentChunk = playbackState.currentChunkIndex + 1,
                 totalChunks = playbackState.totalChunks,
@@ -202,6 +249,8 @@ fun FullScreenPlayerScreen(
                 onBlindModeToggle = { isBlindMode = !isBlindMode },
                 onNavigateBack = onNavigateBack
             )
+                }
+            }
 
             // Transcript Area
             Box(
@@ -259,7 +308,7 @@ fun FullScreenPlayerScreen(
                         .align(Alignment.TopCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(SurfaceDarkBg, Color.Transparent)
+                                colors = listOf(tone, Color.Transparent)
                             )
                         )
                 )
@@ -270,7 +319,7 @@ fun FullScreenPlayerScreen(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, SurfaceDarkBg)
+                                colors = listOf(Color.Transparent, tone)
                             )
                         )
                 )
@@ -328,6 +377,7 @@ fun FullScreenPlayerScreen(
 @Composable
 private fun ModernHeader(
     title: String,
+    artworkUrl: String?,
     subtitle: String,
     currentChunk: Int,
     totalChunks: Int,
@@ -409,23 +459,29 @@ private fun ModernHeader(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(
-            text = title.ifEmpty { "콘텐츠 없음" },
-            style = MaterialTheme.typography.titleLarge,
-            color = Ink,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
-
-        Text(
-            text = subtitle.ifEmpty { "재생할 항목을 골라 주세요" },
-            style = MaterialTheme.typography.bodyMedium,
-            color = InkMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Artwork(imageUrl = artworkUrl, size = 52)
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title.ifEmpty { "콘텐츠 없음" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle.ifEmpty { "재생할 항목을 골라 주세요" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -450,7 +506,7 @@ private fun ModernChunkItem(
     )
 
     val backgroundColor by animateColorAsState(
-        targetValue = if (isCurrent) SurfaceBase else Color.Transparent,
+        targetValue = if (isCurrent) Ink.copy(alpha = 0.07f) else Color.Transparent,
         animationSpec = tween(200),
         label = "bg"
     )
@@ -633,7 +689,7 @@ private fun ModernSeekBar(
                     .fillMaxWidth()
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(SurfaceHighest)
+                    .background(Ink.copy(alpha = 0.14f))
             )
 
             Box(

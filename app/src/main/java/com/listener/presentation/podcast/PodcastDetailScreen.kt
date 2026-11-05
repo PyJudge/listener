@@ -1,5 +1,22 @@
 package com.listener.presentation.podcast
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.Color
+import com.listener.presentation.components.Artwork
+import com.listener.presentation.components.CircleIconButton
+import com.listener.presentation.components.ExpandableText
+import com.listener.presentation.components.MediaRow
+import com.listener.presentation.components.RowDivider
+import com.listener.presentation.components.ScreenGutter
+import com.listener.presentation.components.SectionTitle
+import com.listener.presentation.components.SubScreenBar
+import com.listener.presentation.theme.ListenerEase
+import com.listener.presentation.theme.artworkTone
 import com.listener.presentation.theme.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -71,86 +88,34 @@ fun PodcastDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val podcast = (uiState as? PodcastDetailUiState.Success)?.podcast
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    val title = when (val state = uiState) {
-                        is PodcastDetailUiState.Success -> state.podcast.title
-                        else -> "팟캐스트"
-                    }
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = AppIcons.ArrowBack,
-                            contentDescription = "뒤로"
-                        )
-                    }
-                },
-                actions = {
-                    if (uiState is PodcastDetailUiState.Success) {
-                        Box {
-                            IconButton(onClick = { showMenu = true }) {
-                                Icon(
-                                    imageVector = AppIcons.MoreVert,
-                                    contentDescription = "더 보기"
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showMenu,
-                                onDismissRequest = { showMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("새로고침") },
-                                    onClick = {
-                                        showMenu = false
-                                        viewModel.refresh()
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = AppIcons.Refresh,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("구독 취소") },
-                                    onClick = {
-                                        showMenu = false
-                                        viewModel.unsubscribe { onNavigateBack() }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        }
-    ) { paddingValues ->
+    // 큰 머리글이 지나가면 상단 바에 제목과 면을 깐다
+    val scrolledPastHeader by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 420 }
+    }
+    val tone = artworkTone(podcast?.artworkUrl)
+    val barColor by animateColorAsState(
+        targetValue = if (scrolledPastHeader) MaterialTheme.colorScheme.background else tone,
+        animationSpec = tween(200, easing = ListenerEase),
+        label = "barColor"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         when (val state = uiState) {
             is PodcastDetailUiState.Loading -> {
-                LoadingState(
-                    message = "에피소드를 불러오는 중이에요",
-                    modifier = Modifier.padding(paddingValues)
-                )
+                LoadingState(message = "에피소드를 불러오는 중이에요")
             }
 
             is PodcastDetailUiState.Error -> {
                 ErrorContent(
                     message = state.message,
-                    onRetry = viewModel::refresh,
-                    modifier = Modifier.padding(paddingValues)
+                    onRetry = viewModel::refresh
                 )
             }
 
@@ -161,18 +126,18 @@ fun PodcastDetailScreen(
                     podcast = state.podcast,
                     episodes = state.episodes,
                     isRefreshing = state.isRefreshing,
+                    listState = listState,
+                    headerColor = tone,
                     onRefresh = viewModel::refresh,
-                    onEpisodeClick = { episode ->
-                        selectedEpisode = episode
-                    },
-                    modifier = Modifier.padding(paddingValues)
+                    onEpisodeClick = { episode -> selectedEpisode = episode },
+                    onStartLearning = { episode -> onNavigateToTranscription(episode.id) }
                 )
 
-                // Episode Bottom Sheet
                 selectedEpisode?.let { episode ->
                     ContentBottomSheet(
                         title = episode.title,
                         subtitle = state.podcast.title,
+                        artworkUrl = state.podcast.artworkUrl,
                         description = episode.description,
                         durationMs = episode.durationMs,
                         pubDate = episode.pubDate,
@@ -191,6 +156,44 @@ fun PodcastDetailScreen(
                 }
             }
         }
+
+        SubScreenBar(
+            onBack = onNavigateBack,
+            title = podcast?.title,
+            showTitle = scrolledPastHeader,
+            modifier = Modifier.background(barColor)
+        ) {
+            if (uiState is PodcastDetailUiState.Success) {
+                Box {
+                    IconButton(onClick = { showMenu = true }) {
+                        Icon(imageVector = AppIcons.MoreVert, contentDescription = "더 보기")
+                    }
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("새로고침") },
+                            onClick = {
+                                showMenu = false
+                                viewModel.refresh()
+                            },
+                            leadingIcon = { Icon(AppIcons.Refresh, contentDescription = null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("구독 취소", color = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                showMenu = false
+                                viewModel.unsubscribe { onNavigateBack() }
+                            },
+                            leadingIcon = { Icon(AppIcons.Close, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -200,213 +203,125 @@ private fun SuccessContent(
     podcast: SubscribedPodcastEntity,
     episodes: List<PodcastEpisodeEntity>,
     isRefreshing: Boolean,
+    listState: LazyListState,
+    headerColor: Color,
     onRefresh: () -> Unit,
     onEpisodeClick: (PodcastEpisodeEntity) -> Unit,
+    onStartLearning: (PodcastEpisodeEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val listState = rememberLazyListState()
-
-    // Calculate header collapse progress (0 = fully expanded, 1 = fully collapsed)
-    val collapseProgress by remember {
-        derivedStateOf {
-            val firstVisibleItem = listState.firstVisibleItemIndex
-            val firstVisibleOffset = listState.firstVisibleItemScrollOffset
-
-            when {
-                firstVisibleItem > 0 -> 1f
-                else -> (firstVisibleOffset / 400f).coerceIn(0f, 1f)
-            }
-        }
-    }
-
-    val headerAlpha by animateFloatAsState(
-        targetValue = 1f - collapseProgress,
-        label = "headerAlpha"
-    )
-
-    val headerScale by animateFloatAsState(
-        targetValue = 1f - (collapseProgress * 0.1f),
-        label = "headerScale"
-    )
-
     PullToRefreshBox(
         // 에피소드가 있을 때만 PullToRefresh 스피너 표시 (첫 로딩 시 스피너 중복 방지)
         isRefreshing = isRefreshing && episodes.isNotEmpty(),
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
-        if (isRefreshing && episodes.isEmpty()) {
-            // 첫 로딩 중 - 중앙 스피너만 표시
-            LoadingState(
-                message = "에피소드를 불러오는 중이에요",
-                modifier = Modifier.fillMaxSize()
-            )
-        } else if (episodes.isEmpty()) {
-            // 로딩 완료 후 에피소드 없음
-            EmptyState(
-                icon = AppIcons.Podcasts,
-                title = "에피소드 없음",
-                description = "아래로 당겨 새 에피소드를 확인해 보세요",
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Collapsible Podcast Header
-                item(key = "header") {
-                    CollapsiblePodcastHeader(
-                        podcast = podcast,
-                        alpha = headerAlpha,
-                        scale = headerScale,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(bottom = 32.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "header") {
+                PodcastHeader(
+                    podcast = podcast,
+                    episodeCount = episodes.size,
+                    background = headerColor,
+                    latestEpisode = episodes.firstOrNull(),
+                    onStartLatest = { episodes.firstOrNull()?.let(onStartLearning) }
+                )
+            }
+
+            if (isRefreshing && episodes.isEmpty()) {
+                item(key = "loading") {
+                    LoadingState(
+                        message = "에피소드를 불러오는 중이에요",
+                        modifier = Modifier.height(240.dp)
                     )
                 }
-
-                // Episode count section
-                item(key = "episode_count") {
-                    Text(
-                        text = "에피소드 ${episodes.size}개",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            } else if (episodes.isEmpty()) {
+                item(key = "empty") {
+                    EmptyState(
+                        icon = AppIcons.Podcasts,
+                        title = "에피소드 없음",
+                        description = "아래로 당겨 새 에피소드를 확인해 보세요"
                     )
                 }
-
-                // Episode list
-                items(episodes, key = { it.id }) { episode ->
-                    EpisodeItem(
-                        episode = episode,
-                        podcastArtworkUrl = podcast.artworkUrl,
-                        onClick = { onEpisodeClick(episode) },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+            } else {
+                item(key = "episodes-title") {
+                    SectionTitle(title = "에피소드 ${episodes.size}개")
+                }
+                itemsIndexed(episodes, key = { _, it -> it.id }) { index, episode ->
+                    Column(modifier = Modifier.animateItem()) {
+                        if (index > 0) RowDivider(inset = ScreenGutter)
+                        MediaRow(
+                            title = episode.title,
+                            showArtwork = false,
+                            overline = formatDate(episode.pubDate),
+                            meta = episode.durationMs?.let { formatDuration(it) },
+                            isNew = episode.isNew,
+                            onClick = { onEpisodeClick(episode) },
+                            trailing = {
+                                CircleIconButton(
+                                    icon = AppIcons.PlayArrow,
+                                    contentDescription = "학습 시작",
+                                    onClick = { onStartLearning(episode) }
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun CollapsiblePodcastHeader(
-    podcast: SubscribedPodcastEntity,
-    alpha: Float,
-    scale: Float,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                this.alpha = alpha
-                this.scaleX = scale
-                this.scaleY = scale
-            },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Large centered artwork
-        AsyncImage(
-            model = podcast.artworkUrl,
-            contentDescription = podcast.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(180.dp)
-                .clip(RoundedCornerShape(16.dp))
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Podcast title
-        Text(
-            text = podcast.title,
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Subscription info
-        Text(
-            text = "구독일: ${formatDate(podcast.addedAt)}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        // Podcast description
-        podcast.description?.let { description ->
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-    }
-}
-
+/** 아트워크 톤 면 위에: 아트워크, 이름, 개수, 접힌 소개, 최신 회차 학습 버튼. */
 @Composable
 private fun PodcastHeader(
     podcast: SubscribedPodcastEntity,
-    modifier: Modifier = Modifier
+    episodeCount: Int,
+    background: Color,
+    latestEpisode: PodcastEpisodeEntity?,
+    onStartLatest: () -> Unit
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(background)
+            .statusBarsPadding()
+            .padding(top = 64.dp, start = ScreenGutter, end = ScreenGutter, bottom = 24.dp)
     ) {
-        AsyncImage(
-            model = podcast.artworkUrl,
-            contentDescription = podcast.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(80.dp)
-                .clip(RoundedCornerShape(12.dp))
-        )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = podcast.title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "${formatDate(podcast.addedAt)} 구독",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Artwork(imageUrl = podcast.artworkUrl, size = 128)
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = podcast.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "에피소드 ${episodeCount}개 · ${formatDate(podcast.addedAt)} 구독",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-    }
-}
 
-@Composable
-private fun EpisodeItem(
-    episode: PodcastEpisodeEntity,
-    podcastArtworkUrl: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(modifier = modifier) {
-        ListenerCard(
-            title = episode.title,
-            subtitle = buildSubtitle(episode),
-            imageUrl = podcastArtworkUrl,
-            onClick = onClick
-        )
-        if (episode.isNew) {
-            Text(
-                text = "신규",
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 8.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        podcast.description?.takeIf { it.isNotBlank() }?.let { description ->
+            Spacer(modifier = Modifier.height(18.dp))
+            ExpandableText(text = description.replace(Regex("<[^>]*>"), "").trim())
+        }
+
+        if (latestEpisode != null) {
+            Spacer(modifier = Modifier.height(20.dp))
+            ListenerButton(
+                text = "최신 회차 학습",
+                onClick = onStartLatest,
+                icon = AppIcons.PlayArrow,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -459,8 +374,10 @@ private fun buildSubtitle(episode: PodcastEpisodeEntity): String {
 }
 
 private fun formatDate(timestamp: Long): String {
-    val formatter = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-    return formatter.format(Date(timestamp))
+    val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
+    val pattern = if (cal.get(java.util.Calendar.YEAR) == thisYear) "M월 d일" else "yyyy년 M월 d일"
+    return SimpleDateFormat(pattern, Locale.KOREAN).format(Date(timestamp))
 }
 
 private fun formatDuration(durationMs: Long): String {
@@ -511,8 +428,11 @@ private fun PodcastDetailScreenPreview() {
                 )
             ),
             isRefreshing = false,
+            listState = rememberLazyListState(),
+            headerColor = MaterialTheme.colorScheme.surfaceContainer,
             onRefresh = {},
-            onEpisodeClick = {}
+            onEpisodeClick = {},
+            onStartLearning = {}
         )
     }
 }

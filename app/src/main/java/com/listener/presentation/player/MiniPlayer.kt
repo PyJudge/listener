@@ -1,5 +1,17 @@
 package com.listener.presentation.player
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.listener.presentation.theme.ListenerEase
+import com.listener.presentation.theme.artworkTone
+import kotlinx.coroutines.launch
 import com.listener.presentation.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +55,11 @@ fun MiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val dragX = remember { Animatable(0f) }
+    val dragY = remember { Animatable(0f) }
+    val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
 
     // 바 위에 떠 있는 둥근 패널: 아트워크, 제목, 청크 카운터, 라임 재생 버튼, 하단 진행선
     Box(
@@ -54,9 +71,45 @@ fun MiniPlayer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    translationX = dragX.value
+                    translationY = dragY.value
+                    alpha = 1f - (kotlin.math.abs(dragX.value) / (size.width * 1.5f)).coerceIn(0f, 0.5f)
+                }
+                .pointerInput(Unit) {
+                    // 위로 밀면 펼치기, 옆으로 밀면 이전/다음 청크
+                    detectDragGestures(
+                        onDragEnd = {
+                            val dx = dragX.value
+                            val dy = dragY.value
+                            when {
+                                dy < -swipeThreshold -> onExpand()
+                                dx < -swipeThreshold -> { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onNext() }
+                                dx > swipeThreshold -> { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPrevious() }
+                            }
+                            scope.launch { dragX.animateTo(0f, tween(240, easing = ListenerEase)) }
+                            scope.launch { dragY.animateTo(0f, tween(240, easing = ListenerEase)) }
+                        },
+                        onDragCancel = {
+                            scope.launch { dragX.animateTo(0f) }
+                            scope.launch { dragY.animateTo(0f) }
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            scope.launch {
+                                // 한 방향만 따라간다 (가로 또는 위로)
+                                if (kotlin.math.abs(dragX.value) >= kotlin.math.abs(dragY.value)) {
+                                    dragX.snapTo(dragX.value + amount.x * 0.6f)
+                                } else {
+                                    dragY.snapTo((dragY.value + amount.y * 0.5f).coerceAtMost(0f))
+                                }
+                            }
+                        }
+                    )
+                }
                 .pressFeedback(interactionSource)
                 .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(artworkTone(state.artworkUrl, base = MaterialTheme.colorScheme.surfaceContainerHighest, darkAmount = 0.3f, lightAmount = 0.2f))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

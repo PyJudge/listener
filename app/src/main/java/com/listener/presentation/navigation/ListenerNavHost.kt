@@ -1,5 +1,8 @@
 package com.listener.presentation.navigation
 
+import com.listener.presentation.theme.ListenerEase
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,23 +38,31 @@ fun ListenerNavHost(
         navController = navController,
         startDestination = Screen.Home.route,
         modifier = modifier,
+        // 탭끼리는 짧은 크로스페이드, 하위 화면은 옆에서 살짝 밀려 들어오고, 플레이어는 아래에서 올라온다
         enterTransition = {
-            fadeIn(animationSpec = tween(300)) + slideInHorizontally(
-                initialOffsetX = { it / 5 },
-                animationSpec = tween(300)
-            )
+            when {
+                targetState.destination.route.isPlayer() ->
+                    slideInVertically(tween(320, easing = ListenerEase)) { it } + fadeIn(tween(160))
+                targetState.destination.route.isTab() && initialState.destination.route.isTab() ->
+                    fadeIn(tween(180))
+                else -> fadeIn(tween(240)) + slideInHorizontally(tween(280, easing = ListenerEase)) { it / 6 }
+            }
         },
         exitTransition = {
-            fadeOut(animationSpec = tween(200))
+            when {
+                targetState.destination.route.isPlayer() -> fadeOut(tween(240))
+                else -> fadeOut(tween(160))
+            }
         },
         popEnterTransition = {
-            fadeIn(animationSpec = tween(300))
+            fadeIn(tween(220))
         },
         popExitTransition = {
-            fadeOut(animationSpec = tween(200)) + slideOutHorizontally(
-                targetOffsetX = { it / 5 },
-                animationSpec = tween(200)
-            )
+            when {
+                initialState.destination.route.isPlayer() ->
+                    slideOutVertically(tween(260, easing = ListenerEase)) { it } + fadeOut(tween(260))
+                else -> fadeOut(tween(180)) + slideOutHorizontally(tween(220, easing = ListenerEase)) { it / 6 }
+            }
         }
     ) {
         composable(Screen.Home.route) {
@@ -194,6 +205,14 @@ fun ListenerNavHost(
                 onTranscriptionComplete = {
                     navController.popBackStack()
                     onNavigateToPlayer(sourceId)
+                },
+                onNavigateToSettings = {
+                    navController.popBackStack()
+                    navController.navigate(Screen.Settings.route) {
+                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 }
             )
         }
@@ -221,3 +240,8 @@ fun ListenerNavHost(
         }
     }
 }
+
+private fun String?.isPlayer(): Boolean = this?.startsWith("player/") == true
+
+private fun String?.isTab(): Boolean =
+    this != null && Screen.bottomNavItems.any { it.route == this }
