@@ -1,5 +1,6 @@
 package com.listener.presentation.player
 
+import com.listener.presentation.theme.AppIcons
 import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +14,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -35,21 +39,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -87,25 +76,25 @@ import com.listener.domain.model.Chunk
 import com.listener.domain.model.LearningSettings
 import com.listener.domain.model.LearningState
 import com.listener.domain.model.PlayMode
-import com.listener.presentation.theme.ErrorRed
+import com.listener.presentation.theme.Accent
+import com.listener.presentation.theme.AccentDim
+import com.listener.presentation.theme.AccentInk
+import com.listener.presentation.theme.Ground
+import com.listener.presentation.theme.Hairline
+import com.listener.presentation.theme.Ink
+import com.listener.presentation.theme.InkFaint
+import com.listener.presentation.theme.InkMuted
 import com.listener.presentation.theme.ListenerTheme
-import com.listener.presentation.theme.PlayerBackground
 import com.listener.presentation.theme.PlayerTypography
-import com.listener.presentation.theme.PurpleAlpha
-import com.listener.presentation.theme.PurplePrimary
-import com.listener.presentation.theme.SurfaceContainer
-import com.listener.presentation.theme.SurfaceDark
-import com.listener.presentation.theme.SurfaceElevated
-import com.listener.presentation.theme.TextMuted
-import com.listener.presentation.theme.TextPrimary
-import com.listener.presentation.theme.TextSecondary
+import com.listener.presentation.theme.RecordRed
+import com.listener.presentation.theme.SurfaceBase
+import com.listener.presentation.theme.SurfaceHighest
+import com.listener.presentation.theme.pressFeedback
 import kotlin.math.roundToInt
 
 // 색상 별칭 (테마 색상 사용)
-private val AccentColor = PurplePrimary
-private val AccentColorDim = PurpleAlpha
-private val SurfaceLight = SurfaceElevated
-private val SurfaceDarkBg = SurfaceDark
+private val AccentColor: Color @Composable get() = Accent
+private val SurfaceDarkBg: Color @Composable get() = Ground
 
 @Composable
 fun FullScreenPlayerScreen(
@@ -154,7 +143,7 @@ fun FullScreenPlayerScreen(
             // BUG-C3 Fix: 권한 거부 시 토스트 표시하고 LR 모드 유지
             Toast.makeText(
                 context,
-                "Recording permission denied. Staying in L/R mode.",
+                "녹음 권한이 없어 L/R 모드로 유지돼요",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -349,7 +338,7 @@ private fun ModernHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -357,61 +346,82 @@ private fun ModernHeader(
         ) {
             IconButton(onClick = onNavigateBack) {
                 Icon(
-                    Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Close",
-                    tint = TextSecondary,
-                    modifier = Modifier.size(28.dp)
+                    AppIcons.KeyboardArrowDown,
+                    contentDescription = "닫기",
+                    tint = Ink,
+                    modifier = Modifier.size(30.dp)
                 )
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Chunk counter pill
-            Box(
+            // 가림 모드: 켜지면 라임 알약
+            val blindBg by animateColorAsState(
+                targetValue = if (isBlindMode) AccentColor else Color.Transparent,
+                animationSpec = tween(200),
+                label = "blindBg"
+            )
+            val blindFg = if (isBlindMode) AccentInk else Ink
+            Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SurfaceLight)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(end = 8.dp)
+                    .clip(CircleShape)
+                    .background(blindBg)
+                    .border(1.dp, if (isBlindMode) Color.Transparent else Hairline, CircleShape)
+                    .clickable(onClick = onBlindModeToggle)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "$currentChunk / $totalChunks",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextSecondary
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            IconButton(onClick = onBlindModeToggle) {
                 Icon(
-                    imageVector = if (isBlindMode) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = "Toggle blind mode",
-                    tint = if (isBlindMode) AccentColor else TextSecondary,
-                    modifier = Modifier.size(24.dp)
+                    imageVector = if (isBlindMode) AppIcons.VisibilityOff else AppIcons.Visibility,
+                    contentDescription = "원문 가리기 전환",
+                    tint = blindFg,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isBlindMode) "가림" else "원문",
+                    style = PlayerTypography.label,
+                    color = blindFg
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Title
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            // 큰 청크 카운터
+            Text(
+                text = "$currentChunk",
+                style = PlayerTypography.counter,
+                color = Ink
+            )
+            Text(
+                text = " / $totalChunks",
+                style = PlayerTypography.counterTotal,
+                color = InkFaint,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Text(
-            text = title.ifEmpty { "No content" },
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary,
-            maxLines = 1,
+            text = title.ifEmpty { "콘텐츠 없음" },
+            style = MaterialTheme.typography.titleLarge,
+            color = Ink,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
-        // Subtitle
         Text(
-            text = subtitle.ifEmpty { "Select something to play" },
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Normal,
-            color = TextSecondary,
+            text = subtitle.ifEmpty { "재생할 항목을 골라 주세요" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -433,73 +443,75 @@ private fun ModernChunkItem(
     onPeekEnd: () -> Unit,
     onPlayRecording: () -> Unit
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (isCurrent) 1f else 0.97f,
-        animationSpec = tween(200),
-        label = "scale"
-    )
-
     val alpha by animateFloatAsState(
-        targetValue = if (isCurrent) 1f else 0.6f,
+        targetValue = if (isCurrent) 1f else 0.42f,
         animationSpec = tween(200),
         label = "alpha"
     )
 
     val backgroundColor by animateColorAsState(
-        targetValue = if (isCurrent) SurfaceLight else Color.Transparent,
+        targetValue = if (isCurrent) SurfaceBase else Color.Transparent,
         animationSpec = tween(200),
         label = "bg"
+    )
+
+    val barColor by animateColorAsState(
+        targetValue = if (isCurrent) AccentColor else Color.Transparent,
+        animationSpec = tween(200),
+        label = "bar"
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .alpha(alpha)
             .clip(RoundedCornerShape(16.dp))
             .background(backgroundColor)
+            .drawBehind {
+                // 현재 청크: 왼쪽 라임 막대
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, 14.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 28.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+                )
+            }
             .clickable(onClick = onTap)
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Row(
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Index indicator
-            Box(
+            // Index
+            Text(
+                text = "$index".padStart(2, '0'),
+                style = PlayerTypography.chunkIndex,
+                color = if (isCurrent) AccentColor else InkFaint,
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(if (isCurrent) AccentColor else TextMuted.copy(alpha = 0.3f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "$index",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isCurrent) Color.White else TextMuted
-                )
-            }
+                    .width(24.dp)
+                    .padding(top = ((fontSize + 8 - 16) / 2).coerceAtLeast(0).dp)
+            )
 
             // Content
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(alpha)
+            ) {
                 if (isBlindMode && !isPeeking) {
                     Text(
                         text = formatTimeRange(chunk.startMs, chunk.endMs),
-                        fontSize = 14.sp,
-                        color = TextMuted,
-                        fontWeight = FontWeight.Medium
+                        style = PlayerTypography.label,
+                        color = InkMuted
                     )
                 } else {
                     Text(
                         text = chunk.displayText,
                         fontSize = fontSize.sp,
+                        fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                         fontWeight = if (isCurrent) FontWeight.Medium else FontWeight.Normal,
-                        color = if (isCurrent) TextPrimary else TextSecondary,
-                        lineHeight = (fontSize + 8).sp
+                        color = Ink,
+                        lineHeight = (fontSize + 9).sp
                     )
                 }
             }
@@ -512,8 +524,8 @@ private fun ModernChunkItem(
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Play recording",
+                            AppIcons.VolumeUp,
+                            contentDescription = "녹음 재생",
                             tint = AccentColor,
                             modifier = Modifier.size(18.dp)
                         )
@@ -524,6 +536,8 @@ private fun ModernChunkItem(
                     Box(
                         modifier = Modifier
                             .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (isPeeking) AccentDim else Color.Transparent)
                             .pointerInput(Unit) {
                                 detectTapGestures(
                                     onPress = {
@@ -536,9 +550,9 @@ private fun ModernChunkItem(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Rounded.Visibility,
-                            contentDescription = "Peek",
-                            tint = if (isPeeking) AccentColor else TextMuted,
+                            AppIcons.Visibility,
+                            contentDescription = "잠깐 보기",
+                            tint = if (isPeeking) AccentColor else InkFaint,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -574,8 +588,13 @@ private fun ModernSeekBar(
         label = "progress"
     )
 
+    val thumbSize by animateFloatAsState(
+        targetValue = if (isDragging) 20f else 14f,
+        animationSpec = tween(140),
+        label = "thumb"
+    )
+
     Column(modifier = modifier) {
-        // Track
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -609,42 +628,34 @@ private fun ModernSeekBar(
                 },
             contentAlignment = Alignment.Center
         ) {
-            // Background track
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(TextMuted.copy(alpha = 0.2f))
+                    .clip(CircleShape)
+                    .background(SurfaceHighest)
             )
 
-            // Progress track
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animatedProgress)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(AccentColor.copy(alpha = 0.7f), AccentColor)
-                        )
-                    )
+                    .clip(CircleShape)
+                    .background(AccentColor)
                     .align(Alignment.CenterStart)
             )
 
-            // Thumb
             Box(
                 modifier = Modifier
                     .offset {
                         IntOffset(
-                            x = ((trackWidth * animatedProgress) - with(density) { 8.dp.toPx() }).toInt(),
+                            x = ((trackWidth * animatedProgress) - with(density) { (thumbSize / 2).dp.toPx() }).toInt(),
                             y = 0
                         )
                     }
-                    .size(16.dp)
-                    .shadow(4.dp, CircleShape)
+                    .size(thumbSize.dp)
                     .clip(CircleShape)
-                    .background(AccentColor)
+                    .background(Ink)
                     .align(Alignment.CenterStart)
             )
         }
@@ -657,13 +668,13 @@ private fun ModernStateIndicator(
     modifier: Modifier = Modifier
 ) {
     val (text, color) = when (state) {
-        is LearningState.Idle -> "Ready" to TextMuted
-        is LearningState.Playing, is LearningState.PlayingFirst -> "Playing" to AccentColor
-        is LearningState.Paused -> "Paused" to TextSecondary
-        is LearningState.Gap -> "Gap" to TextSecondary
-        is LearningState.Recording, is LearningState.GapWithRecording -> "Recording" to ErrorRed
-        is LearningState.PlayingSecond -> "Replay" to AccentColor
-        is LearningState.PlaybackRecording -> "Your Voice" to AccentColor
+        is LearningState.Idle -> "준비" to InkFaint
+        is LearningState.Playing, is LearningState.PlayingFirst -> "듣기" to AccentColor
+        is LearningState.Paused -> "일시정지" to InkMuted
+        is LearningState.Gap -> "따라 말하기" to Ink
+        is LearningState.Recording, is LearningState.GapWithRecording -> "녹음 중" to RecordRed
+        is LearningState.PlayingSecond -> "다시 듣기" to AccentColor
+        is LearningState.PlaybackRecording -> "내 목소리" to AccentColor
     }
 
     Row(
@@ -671,32 +682,32 @@ private fun ModernStateIndicator(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (state is LearningState.Recording || state is LearningState.GapWithRecording) {
+        val isRecording = state is LearningState.Recording || state is LearningState.GapWithRecording
+        val dotAlpha = if (isRecording) {
             val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-            val alpha by infiniteTransition.animateFloat(
+            val a by infiniteTransition.animateFloat(
                 initialValue = 0.3f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(500),
+                    animation = tween(600),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "alpha"
             )
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(ErrorRed.copy(alpha = alpha))
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
+            a
+        } else 1f
 
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = color.alpha * dotAlpha))
+        )
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-            letterSpacing = 1.sp
+            style = PlayerTypography.label,
+            color = color
         )
     }
 }
@@ -713,6 +724,8 @@ private fun ModernControls(
     onPreviousItem: () -> Unit,
     onNextItem: () -> Unit
 ) {
+    val playInteraction = remember { MutableInteractionSource() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -720,75 +733,74 @@ private fun ModernControls(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Previous item
         IconButton(
             onClick = onPreviousItem,
             enabled = hasPlaylist && hasPreviousItem,
             modifier = Modifier.size(48.dp)
         ) {
             Icon(
-                Icons.Rounded.SkipPrevious,
-                contentDescription = "Previous item",
-                tint = if (hasPlaylist && hasPreviousItem) TextSecondary else TextMuted,
-                modifier = Modifier.size(28.dp)
+                AppIcons.SkipPrevious,
+                contentDescription = "이전 항목",
+                tint = if (hasPlaylist && hasPreviousItem) InkMuted else InkFaint.copy(alpha = 0.5f),
+                modifier = Modifier.size(26.dp)
             )
         }
 
-        // Previous chunk
         IconButton(
             onClick = onPrevious,
             modifier = Modifier.size(56.dp)
         ) {
             Icon(
-                Icons.Rounded.FastRewind,
-                contentDescription = "Previous chunk",
-                tint = TextPrimary,
+                AppIcons.FastRewind,
+                contentDescription = "이전 청크",
+                tint = Ink,
                 modifier = Modifier.size(32.dp)
             )
         }
 
-        // Play/Pause
         Box(
             modifier = Modifier
-                .size(72.dp)
-                .shadow(8.dp, CircleShape)
+                .size(80.dp)
+                .pressFeedback(playInteraction)
                 .clip(CircleShape)
                 .background(AccentColor)
-                .clickable(onClick = onPlayPause),
+                .clickable(
+                    interactionSource = playInteraction,
+                    indication = null,
+                    onClick = onPlayPause
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                tint = Color.White,
-                modifier = Modifier.size(36.dp)
+                imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
+                contentDescription = if (isPlaying) "일시정지" else "재생",
+                tint = AccentInk,
+                modifier = Modifier.size(40.dp)
             )
         }
 
-        // Next chunk
         IconButton(
             onClick = onNext,
             modifier = Modifier.size(56.dp)
         ) {
             Icon(
-                Icons.Rounded.FastForward,
-                contentDescription = "Next chunk",
-                tint = TextPrimary,
+                AppIcons.FastForward,
+                contentDescription = "다음 청크",
+                tint = Ink,
                 modifier = Modifier.size(32.dp)
             )
         }
 
-        // Next item
         IconButton(
             onClick = onNextItem,
             enabled = hasPlaylist && hasNextItem,
             modifier = Modifier.size(48.dp)
         ) {
             Icon(
-                Icons.Rounded.SkipNext,
-                contentDescription = "Next item",
-                tint = if (hasPlaylist && hasNextItem) TextSecondary else TextMuted,
-                modifier = Modifier.size(28.dp)
+                AppIcons.SkipNext,
+                contentDescription = "다음 항목",
+                tint = if (hasPlaylist && hasNextItem) InkMuted else InkFaint.copy(alpha = 0.5f),
+                modifier = Modifier.size(26.dp)
             )
         }
     }
@@ -804,14 +816,14 @@ private fun ModernSettingsBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
         // 1. 모드 버튼 (Normal / L/R / L/R/LR)
         ModernSettingChip(
-            icon = Icons.Rounded.Speed,
+            icon = AppIcons.Speed,
             label = when (settings.playMode) {
-                PlayMode.NORMAL -> "Normal"
+                PlayMode.NORMAL -> "기본"
                 PlayMode.LR -> "L/R"
                 PlayMode.LRLR -> "L/R/LR"
             },
@@ -821,8 +833,8 @@ private fun ModernSettingsBar(
 
         // 2. 반복 횟수 (항상 활성화)
         ModernSettingChip(
-            icon = Icons.Rounded.Repeat,
-            label = "x${settings.repeatCount}",
+            icon = AppIcons.Repeat,
+            label = "×${settings.repeatCount}",
             onClick = {
                 val next = if (settings.repeatCount >= 5) 1 else settings.repeatCount + 1
                 onRepeatChange(next)
@@ -831,7 +843,7 @@ private fun ModernSettingsBar(
 
         // 3. 공백 비율 (Normal일 때 비활성화)
         ModernSettingChip(
-            icon = Icons.Rounded.Timer,
+            icon = AppIcons.Timer,
             label = "+${(settings.gapRatio * 100).toInt()}%",
             isEnabled = !settings.isNormalMode,
             onClick = {
@@ -852,23 +864,33 @@ private fun ModernSettingChip(
     isEnabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+
     val chipColor = when {
-        !isEnabled -> TextMuted.copy(alpha = 0.3f)
-        isActive -> AccentColor
-        else -> TextSecondary
+        !isEnabled -> InkFaint.copy(alpha = 0.6f)
+        isActive -> AccentInk
+        else -> Ink
     }
 
-    val bgColor = when {
-        isActive -> AccentColorDim
-        else -> SurfaceLight
-    }
+    val bgColor by animateColorAsState(
+        targetValue = if (isActive) AccentColor else Color.Transparent,
+        animationSpec = tween(200),
+        label = "chipBg"
+    )
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .pressFeedback(interactionSource)
+            .clip(CircleShape)
             .background(bgColor)
-            .clickable(enabled = isEnabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .border(1.dp, if (isActive) Color.Transparent else Hairline, CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = isEnabled,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -882,8 +904,7 @@ private fun ModernSettingChip(
             )
             Text(
                 text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                style = PlayerTypography.label,
                 color = chipColor
             )
         }
@@ -897,7 +918,7 @@ private fun formatTimeRange(startMs: Long, endMs: Long): String {
         val seconds = totalSeconds % 60
         return "%d:%02d".format(minutes, seconds)
     }
-    return "${format(startMs)} ~ ${format(endMs)}"
+    return "${format(startMs)} – ${format(endMs)}"
 }
 
 @Preview(showBackground = true)

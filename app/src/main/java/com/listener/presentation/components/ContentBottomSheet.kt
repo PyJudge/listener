@@ -1,5 +1,6 @@
 package com.listener.presentation.components
 
+import com.listener.presentation.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,10 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.Queue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -145,7 +142,7 @@ private fun ContentBottomSheetContent(
         ListenerButton(
             text = "학습 시작",
             onClick = onStartLearning,
-            icon = Icons.Outlined.PlayArrow,
+            icon = AppIcons.PlayArrow,
             style = ButtonStyle.Primary,
             modifier = Modifier.fillMaxWidth()
         )
@@ -155,7 +152,7 @@ private fun ContentBottomSheetContent(
         ListenerButton(
             text = "플레이리스트에 추가",
             onClick = onAddToPlaylist,
-            icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+            icon = AppIcons.PlaylistAdd,
             style = ButtonStyle.Outline,
             modifier = Modifier.fillMaxWidth()
         )
@@ -166,7 +163,7 @@ private fun ContentBottomSheetContent(
             ListenerButton(
                 text = "전사 대기열에 추가",
                 onClick = onAddToQueue,
-                icon = Icons.Outlined.Queue,
+                icon = AppIcons.Queue,
                 style = ButtonStyle.Outline,
                 modifier = Modifier.fillMaxWidth()
             )

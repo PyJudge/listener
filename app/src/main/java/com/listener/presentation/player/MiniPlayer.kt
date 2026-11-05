@@ -1,51 +1,37 @@
 package com.listener.presentation.player
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import com.listener.presentation.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.listener.domain.model.LearningSettings
 import com.listener.domain.model.LearningState
 import com.listener.domain.model.PlaybackState
 import com.listener.presentation.theme.ListenerTheme
+import com.listener.presentation.theme.pressFeedback
+import com.listener.presentation.components.Artwork
+import com.listener.presentation.components.ProgressLine
 
 @Composable
 fun MiniPlayer(
@@ -57,73 +43,50 @@ fun MiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "scale"
-    )
 
-    Surface(
+    // 바 위에 떠 있는 둥근 패널: 아트워크, 제목, 청크 카운터, 라임 재생 버튼, 하단 진행선
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .scale(scale)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onExpand
-            ),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 4.dp
+            .background(MaterialTheme.colorScheme.background)
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)
     ) {
-        Column {
-            // Progress indicator
-            LinearProgressIndicator(
-                progress = { state.progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressFeedback(interactionSource)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onExpand
+                )
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Artwork
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                ) {
-                    if (state.artworkUrl != null) {
-                        AsyncImage(
-                            model = state.artworkUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
+                Artwork(imageUrl = state.artworkUrl, size = 44)
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Title and subtitle
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = state.title.ifEmpty { "No content" },
+                        text = state.title.ifEmpty { "콘텐츠 없음" },
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = state.subtitle.ifEmpty { "Select something to play" },
+                        text = if (state.totalChunks > 0) {
+                            "${state.currentChunkIndex + 1} / ${state.totalChunks}" +
+                                if (state.subtitle.isNotEmpty()) " · ${state.subtitle}" else ""
+                        } else {
+                            state.subtitle.ifEmpty { "재생할 항목을 골라 주세요" }
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -131,27 +94,26 @@ fun MiniPlayer(
                     )
                 }
 
-                // Controls
                 IconButton(
                     onClick = onPrevious,
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.SkipPrevious,
-                        contentDescription = "Previous"
+                        imageVector = AppIcons.SkipPrevious,
+                        contentDescription = "이전 청크"
                     )
                 }
 
                 IconButton(
                     onClick = onPlayPause,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                 ) {
                     Icon(
-                        imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
+                        contentDescription = if (state.isPlaying) "일시정지" else "재생",
                         tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
@@ -161,11 +123,16 @@ fun MiniPlayer(
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.SkipNext,
-                        contentDescription = "Next"
+                        imageVector = AppIcons.SkipNext,
+                        contentDescription = "다음 청크"
                     )
                 }
             }
+
+            ProgressLine(
+                progress = state.progress,
+                modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)
+            )
         }
     }
 }

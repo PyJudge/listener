@@ -1,5 +1,6 @@
 package com.listener.presentation.podcast
 
+import com.listener.presentation.theme.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,12 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Podcasts
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,7 +78,7 @@ fun PodcastDetailScreen(
                 title = {
                     val title = when (val state = uiState) {
                         is PodcastDetailUiState.Success -> state.podcast.title
-                        else -> "Podcast"
+                        else -> "팟캐스트"
                     }
                     Text(
                         text = title,
@@ -95,8 +90,8 @@ fun PodcastDetailScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            imageVector = AppIcons.ArrowBack,
+                            contentDescription = "뒤로"
                         )
                     }
                 },
@@ -105,8 +100,8 @@ fun PodcastDetailScreen(
                         Box {
                             IconButton(onClick = { showMenu = true }) {
                                 Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "More options"
+                                    imageVector = AppIcons.MoreVert,
+                                    contentDescription = "더 보기"
                                 )
                             }
                             DropdownMenu(
@@ -121,7 +116,7 @@ fun PodcastDetailScreen(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Outlined.Refresh,
+                                            imageVector = AppIcons.Refresh,
                                             contentDescription = null
                                         )
                                     }
@@ -146,7 +141,7 @@ fun PodcastDetailScreen(
         when (val state = uiState) {
             is PodcastDetailUiState.Loading -> {
                 LoadingState(
-                    message = "Loading episodes...",
+                    message = "에피소드를 불러오는 중이에요",
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -243,15 +238,15 @@ private fun SuccessContent(
         if (isRefreshing && episodes.isEmpty()) {
             // 첫 로딩 중 - 중앙 스피너만 표시
             LoadingState(
-                message = "Loading episodes...",
+                message = "에피소드를 불러오는 중이에요",
                 modifier = Modifier.fillMaxSize()
             )
         } else if (episodes.isEmpty()) {
             // 로딩 완료 후 에피소드 없음
             EmptyState(
-                icon = Icons.Outlined.Podcasts,
-                title = "No Episodes",
-                description = "Pull down to refresh and check for new episodes.",
+                icon = AppIcons.Podcasts,
+                title = "에피소드 없음",
+                description = "아래로 당겨 새 에피소드를 확인해 보세요",
                 modifier = Modifier.fillMaxSize()
             )
         } else {
@@ -273,7 +268,7 @@ private fun SuccessContent(
                 // Episode count section
                 item(key = "episode_count") {
                     Text(
-                        text = "${episodes.size}개의 에피소드",
+                        text = "에피소드 ${episodes.size}개",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
@@ -382,7 +377,7 @@ private fun PodcastHeader(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Added ${formatDate(podcast.addedAt)}",
+                text = "${formatDate(podcast.addedAt)} 구독",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -406,7 +401,7 @@ private fun EpisodeItem(
         )
         if (episode.isNew) {
             Text(
-                text = "new",
+                text = "신규",
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 12.dp, bottom = 8.dp),
@@ -432,14 +427,14 @@ private fun ErrorContent(
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
+                imageVector = AppIcons.ErrorOutline,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.error
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Failed to load",
+                text = "불러오지 못했어요",
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -450,7 +445,7 @@ private fun ErrorContent(
             )
             Spacer(modifier = Modifier.height(24.dp))
             ListenerButton(
-                text = "Retry",
+                text = "다시 시도",
                 onClick = onRetry
             )
         }
@@ -474,8 +469,8 @@ private fun formatDuration(durationMs: Long): String {
     val minutes = (totalSeconds % 3600) / 60
 
     return when {
-        hours > 0 -> "${hours}h ${minutes}m"
-        else -> "${minutes}m"
+        hours > 0 -> "${hours}시간 ${minutes}분"
+        else -> "${minutes}분"
     }
 }
 

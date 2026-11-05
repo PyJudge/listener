@@ -184,7 +184,7 @@ class TranscriptionRepositoryImpl @Inject constructor(
             if (!transcriptionService.hasApiKey()) {
                 _transcriptionState.value = TranscriptionState.Error(
                     sourceId = sourceId,
-                    message = "${transcriptionService.providerName} API 키가 설정되지 않았습니다. 설정에서 API 키를 입력해주세요."
+                    message = "${transcriptionService.providerName} API 키가 없어요. 설정에서 API 키를 입력해 주세요."
                 )
                 return
             }

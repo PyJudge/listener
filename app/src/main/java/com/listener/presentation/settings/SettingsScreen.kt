@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,59 +19,51 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listener.presentation.components.Group
+import com.listener.presentation.components.GroupDivider
+import com.listener.presentation.components.GroupRow
+import com.listener.presentation.components.Pill
+import com.listener.presentation.components.ScreenTitle
+import com.listener.presentation.theme.AppIcons
 import com.listener.service.AudioCacheManager
-import com.listener.presentation.theme.ListenerTheme
-import com.listener.presentation.theme.PurpleAlpha
-import com.listener.presentation.theme.PurplePrimary
-import com.listener.presentation.theme.SurfaceElevated
-import com.listener.presentation.theme.TextMuted
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
@@ -80,201 +71,168 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = uiState.settings
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(vertical = 8.dp)
-        ) {
-            // Learning Section
-            item {
-                SettingsSectionHeader(title = "Learning")
-            }
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(bottom = 48.dp)
+    ) {
+        item { ScreenTitle(title = "설정") }
 
-            item {
-                SettingsSliderItem(
-                    title = "Default Repeat Count",
+        // 학습
+        item {
+            Group(title = "학습") {
+                SliderRow(
+                    title = "반복 횟수",
                     value = settings.defaultRepeatCount.toFloat(),
                     valueRange = 1f..5f,
                     steps = 3,
-                    valueLabel = "${settings.defaultRepeatCount}x",
-                    onValueChange = { viewModel.setRepeatCount(it.toInt()) }
+                    valueLabel = "${settings.defaultRepeatCount}회",
+                    onValueChange = { viewModel.setRepeatCount(it.roundToInt()) }
                 )
-            }
-
-            item {
-                SettingsSliderItem(
-                    title = "Default Gap Ratio",
+                GroupDivider()
+                SliderRow(
+                    title = "공백 비율",
                     value = settings.defaultGapRatio,
                     valueRange = 0.2f..1.0f,
-                    steps = 3,
-                    valueLabel = "${(settings.defaultGapRatio * 100).toInt()}%",
+                    steps = 7,
+                    valueLabel = "${(settings.defaultGapRatio * 100).roundToInt()}%",
                     onValueChange = { viewModel.setGapRatio(it) }
                 )
-            }
-
-            item {
-                SettingsSwitchItem(
-                    title = "Auto Recording",
-                    subtitle = "Automatically record during gap",
+                GroupDivider()
+                SwitchRow(
+                    title = "자동 녹음",
+                    subtitle = "공백 동안 내 목소리를 녹음해요",
                     checked = settings.autoRecordingEnabled,
                     onCheckedChange = { viewModel.setAutoRecording(it) }
                 )
-            }
-
-            // Transcription Section
-            item {
-                SettingsSectionHeader(title = "Transcription")
-            }
-
-            item {
-                SettingsClickableItem(
-                    title = "Language",
-                    value = getLanguageName(settings.transcriptionLanguage),
-                    onClick = { viewModel.showLanguageDialog() }
-                )
-            }
-
-            item {
-                SettingsSliderItem(
-                    title = "Minimum Chunk Duration",
-                    subtitle = "앱 재시작 시 적용",
-                    value = settings.minChunkMs / 1000f,
-                    valueRange = 0.5f..5.0f,
-                    steps = 8,
-                    valueLabel = "${settings.minChunkMs / 1000.0}s",
-                    onValueChange = { viewModel.setMinChunkDuration(it) }
-                )
-            }
-
-            item {
-                SettingsSwitchItem(
-                    title = "Split Only by Sentence",
-                    subtitle = "ON: .!? only / OFF: ,.!? (앱 재시작 시 적용)",
-                    checked = settings.sentenceOnly,
-                    onCheckedChange = { viewModel.setSentenceOnly(it) }
-                )
-            }
-
-            item {
-                SettingsSwitchItem(
-                    title = "Split Long Chunks",
-                    subtitle = "마침표가 없어 길어진 청크를 쉼 지점에서 분할 (앱 재시작 시 적용)",
-                    checked = settings.splitLongChunks,
-                    onCheckedChange = { viewModel.setSplitLongChunks(it) }
-                )
-            }
-
-            if (settings.splitLongChunks) {
-                item {
-                    SettingsSliderItem(
-                        title = "Maximum Chunk Duration",
-                        subtitle = "앱 재시작 시 적용",
-                        value = settings.maxChunkMs / 1000f,
-                        valueRange = 10f..30f,
-                        steps = 3,
-                        valueLabel = "${settings.maxChunkMs / 1000}s",
-                        onValueChange = { viewModel.setMaxChunkDuration(it) }
-                    )
-                }
-            }
-
-            item {
-                SettingsSliderItem(
-                    title = "Chunk Font Size",
-                    subtitle = "청크 텍스트 크기",
+                GroupDivider()
+                SliderRow(
+                    title = "청크 글자 크기",
                     value = settings.chunkFontSize.toFloat(),
                     valueRange = 12f..24f,
                     steps = 11,
-                    valueLabel = "${settings.chunkFontSize}sp",
-                    onValueChange = { viewModel.setChunkFontSize(it.toInt()) }
+                    valueLabel = "${settings.chunkFontSize}",
+                    onValueChange = { viewModel.setChunkFontSize(it.roundToInt()) }
+                ) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "The quick brown fox jumps over the lazy dog.",
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = settings.chunkFontSize.sp,
+                            lineHeight = (settings.chunkFontSize * 1.4f).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // 전사
+        item {
+            Group(title = "전사") {
+                ValueRow(
+                    title = "언어",
+                    value = getLanguageName(settings.transcriptionLanguage),
+                    onClick = { viewModel.showLanguageDialog() }
                 )
-            }
-
-            // Storage Section
-            item {
-                SettingsSectionHeader(title = "Storage")
-            }
-
-            item {
-                SettingsStorageItem(
-                    title = "Audio Cache",
-                    currentSize = uiState.audioCacheSize,
-                    maxSize = AudioCacheManager.MAX_CACHE_SIZE_BYTES,
-                    onClick = { viewModel.showClearCacheDialog() }
-                )
-            }
-
-            item {
-                SettingsClickableItem(
-                    title = "Clear All Cache",
-                    value = "",
-                    onClick = { viewModel.showClearCacheDialog() },
-                    showArrow = false,
-                    textColor = MaterialTheme.colorScheme.error
-                )
-            }
-
-            // API Section
-            item {
-                SettingsSectionHeader(title = "API")
-            }
-
-            item {
-                SettingsClickableItem(
-                    title = "Transcription Provider",
-                    value = when (settings.transcriptionProvider) {
-                        "groq" -> "Groq (Faster)"
-                        else -> "OpenAI"
-                    },
+                GroupDivider()
+                ValueRow(
+                    title = "전사 서비스",
+                    value = if (settings.transcriptionProvider == "groq") "Groq" else "OpenAI",
                     onClick = { viewModel.showProviderDialog() }
                 )
-            }
-
-            item {
-                SettingsClickableItem(
-                    title = "OpenAI API Key",
-                    value = if (settings.openAiApiKey.isNotEmpty()) "Configured" else "Not set",
+                GroupDivider()
+                ValueRow(
+                    title = "Groq API 키",
+                    value = if (settings.groqApiKey.isNotEmpty()) "설정됨" else "미설정",
+                    onClick = { viewModel.showGroqApiKeyDialog() }
+                )
+                GroupDivider()
+                ValueRow(
+                    title = "OpenAI API 키",
+                    value = if (settings.openAiApiKey.isNotEmpty()) "설정됨" else "미설정",
                     onClick = { viewModel.showApiKeyDialog() }
                 )
             }
+        }
 
-            item {
-                SettingsClickableItem(
-                    title = "Groq API Key",
-                    value = if (settings.groqApiKey.isNotEmpty()) "Configured" else "Not set",
-                    onClick = { viewModel.showGroqApiKeyDialog() }
+        // 고급
+        item {
+            Group(title = "고급", footer = "앱을 다시 시작하면 적용돼요.") {
+                SliderRow(
+                    title = "최소 청크 길이",
+                    value = settings.minChunkMs / 1000f,
+                    valueRange = 0.5f..5.0f,
+                    steps = 44,
+                    valueLabel = "%.1f초".format(settings.minChunkMs / 1000.0),
+                    onValueChange = { viewModel.setMinChunkDuration(it) }
                 )
-            }
-
-            item {
-                SettingsSwitchItem(
-                    title = "Skip Preprocessing",
-                    subtitle = "Skip for small/optimized files",
+                GroupDivider()
+                SwitchRow(
+                    title = "문장 단위로만 나누기",
+                    subtitle = if (settings.sentenceOnly) "마침표·물음표·느낌표에서 나눠요" else "쉼표에서도 나눠요",
+                    checked = settings.sentenceOnly,
+                    onCheckedChange = { viewModel.setSentenceOnly(it) }
+                )
+                GroupDivider()
+                SwitchRow(
+                    title = "긴 청크 나누기",
+                    subtitle = "마침표 없이 긴 청크를 쉬는 지점에서 나눠요",
+                    checked = settings.splitLongChunks,
+                    onCheckedChange = { viewModel.setSplitLongChunks(it) }
+                )
+                if (settings.splitLongChunks) {
+                    GroupDivider()
+                    SliderRow(
+                        title = "최대 청크 길이",
+                        value = settings.maxChunkMs / 1000f,
+                        valueRange = 10f..30f,
+                        steps = 19,
+                        valueLabel = "${settings.maxChunkMs / 1000}초",
+                        onValueChange = { viewModel.setMaxChunkDuration(it) }
+                    )
+                }
+                GroupDivider()
+                SwitchRow(
+                    title = "전처리 건너뛰기",
+                    subtitle = "작거나 이미 최적화된 파일은 바로 전사해요",
                     checked = settings.skipPreprocessingForSmallFiles,
                     onCheckedChange = { viewModel.setSkipPreprocessing(it) }
                 )
             }
+        }
 
-            // Info Section
-            item {
-                SettingsSectionHeader(title = "Info")
+        // 저장 공간
+        item {
+            Group(title = "저장 공간") {
+                StorageRow(
+                    currentSize = uiState.audioCacheSize,
+                    maxSize = AudioCacheManager.MAX_CACHE_SIZE_BYTES
+                )
+                GroupDivider()
+                GroupRow(
+                    title = "캐시 비우기",
+                    titleColor = MaterialTheme.colorScheme.error,
+                    onClick = { viewModel.showClearCacheDialog() }
+                )
             }
+        }
 
-            item {
-                SettingsInfoItem(
-                    title = "Version",
-                    value = "1.0.0"
+        // 정보
+        item {
+            Group(title = "정보") {
+                GroupRow(
+                    title = "버전",
+                    trailing = {
+                        Text(
+                            text = "1.0.0",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 )
             }
         }
@@ -283,18 +241,37 @@ fun SettingsScreen(
     // Dialogs
     if (uiState.showApiKeyDialog) {
         ApiKeyDialog(
+            title = "OpenAI API 키",
+            description = "전사에 쓸 OpenAI API 키를 입력해 주세요.",
+            hint = null,
             currentKey = settings.openAiApiKey,
             onSave = { viewModel.setApiKey(it) },
             onDismiss = { viewModel.dismissApiKeyDialog() }
         )
     }
 
+    if (uiState.showGroqApiKeyDialog) {
+        ApiKeyDialog(
+            title = "Groq API 키",
+            description = "빠른 전사에 쓸 Groq API 키를 입력해 주세요.",
+            hint = "키는 console.groq.com에서 받을 수 있어요",
+            currentKey = settings.groqApiKey,
+            onSave = { viewModel.setGroqApiKey(it) },
+            onDismiss = { viewModel.dismissGroqApiKeyDialog() }
+        )
+    }
+
     if (uiState.showClearCacheDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissClearCacheDialog() },
-            title = { Text("Clear Cache") },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text("캐시를 비울까요?") },
             text = {
-                Text("This will delete all cached audio files (${formatSize(uiState.audioCacheSize)}). Downloaded content will need to be re-downloaded.")
+                Text(
+                    "캐시된 오디오(${formatSize(uiState.audioCacheSize)})를 모두 삭제해요. 다운로드한 콘텐츠는 다시 받아야 해요.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             },
             confirmButton = {
                 TextButton(
@@ -302,329 +279,318 @@ fun SettingsScreen(
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
-                ) {
-                    Text("Clear")
-                }
+                ) { Text("삭제") }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissClearCacheDialog() }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { viewModel.dismissClearCacheDialog() }) { Text("취소") }
             }
         )
     }
 
     if (uiState.showLanguageDialog) {
-        LanguageDialog(
-            currentLanguage = settings.transcriptionLanguage,
+        ChoiceDialog(
+            title = "전사 언어",
+            options = LANGUAGES.map { (code, name) -> Choice(code, name) },
+            selected = settings.transcriptionLanguage,
             onSelect = { viewModel.setTranscriptionLanguage(it) },
             onDismiss = { viewModel.dismissLanguageDialog() }
         )
     }
 
     if (uiState.showProviderDialog) {
-        ProviderDialog(
-            currentProvider = settings.transcriptionProvider,
+        ChoiceDialog(
+            title = "전사 서비스",
+            options = listOf(
+                Choice("groq", "Groq (추천)", "whisper-large-v3-turbo · 매우 빠름 · 시간당 \$0.04"),
+                Choice("openai", "OpenAI", "whisper-1 · 시간당 \$0.36")
+            ),
+            selected = settings.transcriptionProvider,
             onSelect = { viewModel.setTranscriptionProvider(it) },
             onDismiss = { viewModel.dismissProviderDialog() }
         )
     }
-
-    if (uiState.showGroqApiKeyDialog) {
-        GroqApiKeyDialog(
-            currentKey = settings.groqApiKey,
-            onSave = { viewModel.setGroqApiKey(it) },
-            onDismiss = { viewModel.dismissGroqApiKeyDialog() }
-        )
-    }
 }
 
+// ===== 행 =====
+
+/** 값 + 화살표가 붙은 탭 가능한 행. */
 @Composable
-private fun SettingsSectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
+    GroupRow(
+        title = title,
+        onClick = onClick,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    AppIcons.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
     )
 }
 
 @Composable
-private fun SettingsClickableItem(
+private fun SwitchRow(
     title: String,
-    value: String,
-    onClick: () -> Unit,
-    showArrow: Boolean = true,
-    textColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = textColor
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (value.isNotEmpty()) {
-                    Text(
-                        text = value,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (showArrow) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsSwitchItem(
-    title: String,
-    subtitle: String? = null,
+    subtitle: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Surface(
+    GroupRow(
+        title = title,
+        subtitle = subtitle,
         onClick = { onCheckedChange(!checked) },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        trailing = {
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = PurplePrimary,
-                    uncheckedThumbColor = TextMuted,
-                    uncheckedTrackColor = SurfaceElevated,
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = Color.Transparent,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     uncheckedBorderColor = Color.Transparent
                 )
             )
         }
-    }
+    )
 }
 
+/** 제목 + 값 알약 한 줄, 바로 아래 슬라이더. extra는 슬라이더 아래 (미리보기 등). */
 @Composable
-private fun SettingsSliderItem(
+private fun SliderRow(
     title: String,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     valueLabel: String,
     onValueChange: (Float) -> Unit,
-    subtitle: String? = null
+    extra: (@Composable () -> Unit)? = null
 ) {
-    val density = LocalDensity.current
-    var isDragging by remember { mutableStateOf(false) }
-    var trackWidth by remember { mutableFloatStateOf(0f) }
-
-    // Normalize value to 0-1 range
-    val normalizedValue = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
-        .coerceIn(0f, 1f)
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
             Text(
-                text = valueLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = PurplePrimary
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
             )
+            Pill(text = valueLabel)
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        StepSlider(
+            value = value,
+            valueRange = valueRange,
+            steps = steps,
+            onValueChange = onValueChange
+        )
+        extra?.invoke()
+    }
+}
 
-        Spacer(modifier = Modifier.height(12.dp))
+/** 얇은 커스텀 슬라이더. 스냅: start + round((v - start) / step) * step. */
+@Composable
+private fun StepSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    onValueChange: (Float) -> Unit
+) {
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    var trackWidth by remember { mutableFloatStateOf(0f) }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
 
-        // Custom slim slider
+    val span = valueRange.endInclusive - valueRange.start
+    val normalizedValue = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val stepSize = span / (steps + 1)
+
+    fun snap(x: Float): Float {
+        val newNormalized = if (trackWidth > 0f) (x / trackWidth).coerceIn(0f, 1f) else 0f
+        val newValue = valueRange.start + newNormalized * span
+        val snapped = valueRange.start + ((newValue - valueRange.start) / stepSize).roundToInt() * stepSize
+        return snapped.coerceIn(valueRange.start, valueRange.endInclusive)
+    }
+
+    val primary = MaterialTheme.colorScheme.primary
+    val inactive = MaterialTheme.colorScheme.surfaceContainerHighest
+    val thumbSize = 18.dp
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .onSizeChanged { trackWidth = it.width.toFloat() }
+            .pointerInput(valueRange, steps) {
+                detectTapGestures { offset -> currentOnValueChange(snap(offset.x)) }
+            }
+            .pointerInput(valueRange, steps) {
+                var lastSnapped = Float.NaN
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        lastSnapped = snap(offset.x)
+                        currentOnValueChange(lastSnapped)
+                    },
+                    onDrag = { change, _ ->
+                        val snapped = snap(change.position.x)
+                        if (snapped != lastSnapped) {
+                            lastSnapped = snapped
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnValueChange(snapped)
+                        }
+                    }
+                )
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp)
-                .onSizeChanged { trackWidth = it.width.toFloat() }
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val newNormalized = (offset.x / trackWidth).coerceIn(0f, 1f)
-                        val newValue = valueRange.start + newNormalized * (valueRange.endInclusive - valueRange.start)
-                        // Snap to steps
-                        val stepSize = (valueRange.endInclusive - valueRange.start) / (steps + 1)
-                        val snappedValue = (newValue / stepSize).roundToInt() * stepSize
-                        onValueChange(snappedValue.coerceIn(valueRange.start, valueRange.endInclusive))
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { isDragging = true },
-                        onDrag = { change, _ ->
-                            val newNormalized = (change.position.x / trackWidth).coerceIn(0f, 1f)
-                            val newValue = valueRange.start + newNormalized * (valueRange.endInclusive - valueRange.start)
-                            val stepSize = (valueRange.endInclusive - valueRange.start) / (steps + 1)
-                            val snappedValue = (newValue / stepSize).roundToInt() * stepSize
-                            onValueChange(snappedValue.coerceIn(valueRange.start, valueRange.endInclusive))
-                        },
-                        onDragEnd = { isDragging = false },
-                        onDragCancel = { isDragging = false }
-                    )
-                },
-            contentAlignment = Alignment.CenterStart
-        ) {
-            // Background track
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(SurfaceElevated)
-            )
-
-            // Active track
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(normalizedValue)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(PurplePrimary)
-            )
-
-            // Thumb
-            Box(
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            x = ((trackWidth * normalizedValue) - with(density) { 6.dp.toPx() }).toInt().coerceAtLeast(0),
-                            y = 0
-                        )
-                    }
-                    .size(12.dp)
-                    .shadow(2.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(PurplePrimary)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsStorageItem(
-    title: String,
-    currentSize: Long,
-    maxSize: Long,
-    onClick: () -> Unit
-) {
-    val progress = (currentSize.toFloat() / maxSize).coerceIn(0f, 1f)
-
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(inactive)
+        )
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = "${formatSize(currentSize)} / ${formatSize(maxSize)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth(),
-                color = if (progress > 0.9f) MaterialTheme.colorScheme.error else PurplePrimary,
-                trackColor = SurfaceElevated
-            )
-        }
+                .fillMaxWidth(normalizedValue)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(primary)
+        )
+        Box(
+            modifier = Modifier
+                .offset {
+                    val half = with(density) { thumbSize.toPx() } / 2f
+                    val x = (trackWidth * normalizedValue - half)
+                        .coerceIn(0f, (trackWidth - 2 * half).coerceAtLeast(0f))
+                    IntOffset(x.roundToInt(), 0)
+                }
+                .size(thumbSize)
+                .clip(CircleShape)
+                .background(primary)
+        )
     }
 }
 
 @Composable
-private fun SettingsInfoItem(
-    title: String,
-    value: String
-) {
-    Row(
+private fun StorageRow(currentSize: Long, maxSize: Long) {
+    val progress = (currentSize.toFloat() / maxSize).coerceIn(0f, 1f)
+    val barColor = if (progress > 0.9f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "오디오 캐시",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${formatSize(currentSize)} / ${formatSize(maxSize)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(barColor)
+            )
+        }
     }
+}
+
+// ===== 대화상자 =====
+
+private data class Choice(val code: String, val label: String, val description: String? = null)
+
+@Composable
+private fun ChoiceDialog(
+    title: String,
+    options: List<Choice>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { onSelect(option.code) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = option.code == selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = MaterialTheme.colorScheme.primary,
+                                unselectedColor = MaterialTheme.colorScheme.outline
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = option.label, style = MaterialTheme.typography.bodyLarge)
+                            if (option.description != null) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = option.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("닫기") }
+        }
+    )
 }
 
 @Composable
 private fun ApiKeyDialog(
+    title: String,
+    description: String,
+    hint: String?,
     currentKey: String,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit
@@ -634,28 +600,39 @@ private fun ApiKeyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("OpenAI API Key") },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(title) },
         text = {
             Column {
                 Text(
-                    text = "Enter your OpenAI API key for transcription",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (hint != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedTextField(
                     value = key,
                     onValueChange = { key = it },
-                    label = { Text("API Key") },
+                    label = { Text("API 키") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                     visualTransformation = if (showKey) VisualTransformation.None
                     else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showKey = !showKey }) {
                             Icon(
-                                imageVector = if (showKey) Icons.Default.VisibilityOff
-                                else Icons.Default.Visibility,
-                                contentDescription = "Toggle visibility"
+                                imageVector = if (showKey) AppIcons.VisibilityOff else AppIcons.Visibility,
+                                contentDescription = if (showKey) "키 숨기기" else "키 보기",
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     },
@@ -664,178 +641,25 @@ private fun ApiKeyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(key) }) {
-                Text("Save")
-            }
+            TextButton(onClick = { onSave(key) }) { Text("저장") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
+            TextButton(onClick = onDismiss) { Text("취소") }
         }
     )
 }
 
-@Composable
-private fun LanguageDialog(
-    currentLanguage: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val languages = listOf(
-        "en" to "English",
-        "ko" to "Korean",
-        "ja" to "Japanese",
-        "zh" to "Chinese",
-        "es" to "Spanish",
-        "fr" to "French",
-        "de" to "German"
-    )
+// ===== 도우미 =====
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Select Language") },
-        text = {
-            Column {
-                languages.forEach { (code, name) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(code) }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = name)
-                        if (code == currentLanguage) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-private fun ProviderDialog(
-    currentProvider: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val providers = listOf(
-        Triple("groq", "Groq (Recommended)", "whisper-large-v3-turbo | 216x faster | \$0.04/hour"),
-        Triple("openai", "OpenAI", "whisper-1 | Standard | \$0.36/hour")
-    )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Select Provider") },
-        text = {
-            Column {
-                providers.forEach { (code, name, description) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(code) }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = name)
-                            Text(
-                                text = description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (code == currentProvider) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-private fun GroqApiKeyDialog(
-    currentKey: String,
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var key by remember { mutableStateOf(currentKey) }
-    var showKey by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Groq API Key") },
-        text = {
-            Column {
-                Text(
-                    text = "Enter your Groq API key for fast transcription (216x faster)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Get your key at console.groq.com",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PurplePrimary
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    label = { Text("API Key") },
-                    singleLine = true,
-                    visualTransformation = if (showKey) VisualTransformation.None
-                    else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { showKey = !showKey }) {
-                            Icon(
-                                imageVector = if (showKey) Icons.Default.VisibilityOff
-                                else Icons.Default.Visibility,
-                                contentDescription = "Toggle visibility"
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(key) }) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
+private val LANGUAGES = listOf(
+    "en" to "영어",
+    "ko" to "한국어",
+    "ja" to "일본어",
+    "zh" to "중국어",
+    "es" to "스페인어",
+    "fr" to "프랑스어",
+    "de" to "독일어"
+)
 
 private fun formatSize(bytes: Long): String {
     return when {
@@ -846,23 +670,5 @@ private fun formatSize(bytes: Long): String {
     }
 }
 
-private fun getLanguageName(code: String): String {
-    return when (code) {
-        "en" -> "English"
-        "ko" -> "Korean"
-        "ja" -> "Japanese"
-        "zh" -> "Chinese"
-        "es" -> "Spanish"
-        "fr" -> "French"
-        "de" -> "German"
-        else -> code
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsScreenPreview() {
-    ListenerTheme {
-        // Preview without ViewModel
-    }
-}
+private fun getLanguageName(code: String): String =
+    LANGUAGES.firstOrNull { it.first == code }?.second ?: code

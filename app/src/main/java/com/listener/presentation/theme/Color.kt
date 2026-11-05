@@ -1,73 +1,88 @@
 package com.listener.presentation.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// ===== Purple Accent Theme =====
+// ===== Sage =====
+// 화면의 90% 이상은 무채색, 색은 세이지 한 가지(주요 동작·현재 위치·선택)만 쓴다.
+// 다크(S2 회색빛 세이지)와 라이트(L1 종이 + 세이지) 두 벌, 시스템 설정을 따른다.
 
-// Primary Purple Palette (진하고 채도 높은 보라색)
-val PurplePrimary = Color(0xFF7C4DFF)       // 밝은 보라 (메인 액센트)
-val PurpleDark = Color(0xFF651FFF)          // 진한 보라
-val PurpleDeep = Color(0xFF6200EA)          // 가장 진한 보라
-val PurpleLight = Color(0xFFB388FF)         // 연한 보라 (하이라이트)
-val PurpleAlpha = Color(0x337C4DFF)         // 투명 보라 (배경용)
+@Immutable
+data class ListenerColors(
+    val isDark: Boolean,
+    val ground: Color,          // 앱 배경
+    val surfaceLow: Color,      // 바, 시트
+    val surfaceBase: Color,     // 카드, 행 배경
+    val surfaceHigh: Color,     // 눌림, 선택, 입력 필드
+    val surfaceHighest: Color,  // 트랙, 비활성 칩
+    val ink: Color,             // 본문
+    val inkMuted: Color,        // 라벨, 날짜, 메타
+    val inkFaint: Color,        // 비활성 아이콘, 플레이스홀더
+    val hairline: Color,        // 잉크 12% — 구분선, 테두리
+    val accent: Color,          // 세이지
+    val accentInk: Color,       // 세이지 위 글자/아이콘
+    val accentDim: Color,       // 세이지 옅은 배경 — 활성 칩, 빈 상태 원
+    val record: Color,          // 녹음 중, 에러, 삭제
+    val success: Color,
+    val warning: Color
+)
 
-// Surface Colors (다크 테마 최적화)
-val SurfaceDark = Color(0xFF121212)         // 가장 어두운 배경
-val SurfaceContainer = Color(0xFF1E1E2E)    // 카드 배경
-val SurfaceElevated = Color(0xFF2D2D3F)     // 강조된 표면
-val SurfaceHighlight = Color(0xFF363650)    // 선택된 항목 배경
+val SageDarkColors = ListenerColors(
+    isDark = true,
+    ground = Color(0xFF141716),
+    surfaceLow = Color(0xFF181B1A),
+    surfaceBase = Color(0xFF1D2120),
+    surfaceHigh = Color(0xFF262B29),
+    surfaceHighest = Color(0xFF303634),
+    ink = Color(0xFFE6E5DF),
+    inkMuted = Color(0xFF9CA39F),
+    inkFaint = Color(0xFF626A66),
+    hairline = Color(0x1FE6E5DF),
+    accent = Color(0xFF859A91),
+    accentInk = Color(0xFF0F1412),
+    accentDim = Color(0x2E859A91),
+    record = Color(0xFFFF6B83),
+    success = Color(0xFF8FBF9F),
+    warning = Color(0xFFE2BE7C)
+)
 
-// Text Colors
-val TextPrimary = Color(0xFFFFFFFF)         // 주요 텍스트
-val TextSecondary = Color(0xFFB3B3B3)       // 보조 텍스트
-val TextMuted = Color(0xFF666666)           // 비활성 텍스트
+val PaperSageColors = ListenerColors(
+    isDark = false,
+    ground = Color(0xFFFAF9F6),
+    surfaceLow = Color(0xFFF4F3EF),
+    surfaceBase = Color(0xFFEFEEE9),
+    surfaceHigh = Color(0xFFE7E6E0),
+    surfaceHighest = Color(0xFFDDDCD5),
+    ink = Color(0xFF1D211F),
+    inkMuted = Color(0xFF5C6460),
+    inkFaint = Color(0xFF9AA19D),
+    hairline = Color(0x1F1D211F),
+    accent = Color(0xFF4F6B60),
+    accentInk = Color(0xFFFAF9F6),
+    accentDim = Color(0x1F4F6B60),
+    record = Color(0xFFC8364F),
+    success = Color(0xFF3F7D57),
+    warning = Color(0xFFA9741F)
+)
 
-// State Colors
-val ErrorRed = Color(0xFFCF6679)            // 에러/녹음 중
-val SuccessGreen = Color(0xFF4CAF50)        // 완료/성공
-val WarningAmber = Color(0xFFFFB74D)        // 경고
+val LocalListenerColors = staticCompositionLocalOf { SageDarkColors }
 
-// Player Specific
-val PlayerBackground = Color(0xFF0F0F1A)    // 플레이어 배경
-val PlayerSurface = Color(0xFF1A1A2E)       // 플레이어 표면
-val PlayerAccent = PurplePrimary            // 플레이어 액센트
-
-// Chunk Highlight
-val ChunkHighlight = PurplePrimary          // 현재 청크 강조 색상
-val ChunkHighlightAlpha = PurpleAlpha       // 현재 청크 배경 (투명)
-val ChunkActiveBg = SurfaceElevated         // 현재 청크 배경 (불투명)
-
-// Progress/SeekBar
-val ProgressTrack = Color(0xFF3D3D3D)       // 시크바 트랙 (비활성)
-val ProgressActive = PurplePrimary          // 시크바 진행률
-
-// ===== Legacy Colors (하위 호환성) =====
-
-// Primary - Deep Blue → Purple로 대체
-val Primary = PurpleDeep
-val PrimaryLight = PurplePrimary
-val PrimaryDark = PurpleDark
-val OnPrimary = Color.White
-
-// Secondary - Teal → Purple Light로 대체
-val Secondary = PurpleLight
-val SecondaryLight = PurpleLight
-val SecondaryDark = PurpleDark
-val OnSecondary = Color.White
-
-// Background
-val Background = Color(0xFFFAFAFA)
-val BackgroundDark = SurfaceDark
-val Surface = Color.White
-val SurfaceDarkLegacy = SurfaceContainer
-
-// Text (Legacy)
-val TextPrimaryLegacy = Color(0xFF212121)
-val TextSecondaryLegacy = Color(0xFF757575)
-val TextPrimaryDark = TextPrimary
-val TextSecondaryDark = TextSecondary
-
-// Accents
-val Success = SuccessGreen
-val Warning = WarningAmber
-val Error = ErrorRed
+// 화면 코드에서 바로 쓰는 토큰 (현재 테마 값을 읽는다)
+val Ground: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.ground
+val SurfaceLow: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.surfaceLow
+val SurfaceBase: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.surfaceBase
+val SurfaceHigh: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.surfaceHigh
+val SurfaceHighest: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.surfaceHighest
+val Ink: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.ink
+val InkMuted: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.inkMuted
+val InkFaint: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.inkFaint
+val Hairline: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.hairline
+val Accent: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.accent
+val AccentInk: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.accentInk
+val AccentDim: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.accentDim
+val RecordRed: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.record
+val SuccessGreen: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.success
+val WarningAmber: Color @Composable @ReadOnlyComposable get() = LocalListenerColors.current.warning

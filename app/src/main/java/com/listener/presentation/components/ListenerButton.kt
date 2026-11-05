@@ -1,16 +1,14 @@
 package com.listener.presentation.components
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import com.listener.presentation.theme.AppIcons
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -18,15 +16,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.listener.presentation.theme.ListenerTheme
+import com.listener.presentation.theme.pressFeedback
 
+/**
+ * 버튼은 두 가지뿐: 라임으로 채운 주요 버튼(화면당 하나), 헤어라인 테두리 보조 버튼.
+ * 높이 52dp, 알약 모양, 그림자 없음.
+ */
 @Composable
 fun ListenerButton(
     text: String,
@@ -37,44 +38,42 @@ fun ListenerButton(
     style: ButtonStyle = ButtonStyle.Primary
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "scale"
-    )
-
-    val colors = when (style) {
-        ButtonStyle.Primary -> ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        )
-        ButtonStyle.Secondary -> ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-        )
-        ButtonStyle.Outline -> ButtonDefaults.outlinedButtonColors()
-    }
+    val buttonModifier = modifier
+        .heightIn(min = 52.dp)
+        .pressFeedback(interactionSource)
+    val padding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
 
     when (style) {
-        ButtonStyle.Outline -> {
-            OutlinedButton(
+        ButtonStyle.Primary -> {
+            Button(
                 onClick = onClick,
-                modifier = modifier.scale(scale),
+                modifier = buttonModifier,
                 enabled = enabled,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledContentColor = MaterialTheme.colorScheme.outline
+                ),
+                elevation = null,
+                contentPadding = padding,
                 interactionSource = interactionSource
             ) {
                 ButtonContent(icon = icon, text = text)
             }
         }
-        else -> {
-            Button(
+        ButtonStyle.Secondary, ButtonStyle.Outline -> {
+            OutlinedButton(
                 onClick = onClick,
-                modifier = modifier.scale(scale),
+                modifier = buttonModifier,
                 enabled = enabled,
-                shape = RoundedCornerShape(12.dp),
-                colors = colors,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                contentPadding = padding,
                 interactionSource = interactionSource
             ) {
                 ButtonContent(icon = icon, text = text)
@@ -89,11 +88,11 @@ private fun ButtonContent(icon: ImageVector?, text: String) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
     }
-    Text(text = text)
+    Text(text = text, style = MaterialTheme.typography.labelLarge)
 }
 
 enum class ButtonStyle {
@@ -107,7 +106,7 @@ private fun ListenerButtonPreview() {
         ListenerButton(
             text = "Play Now",
             onClick = {},
-            icon = Icons.Default.PlayArrow
+            icon = AppIcons.PlayArrow
         )
     }
 }

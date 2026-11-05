@@ -1,7 +1,25 @@
 package com.listener.presentation.home
 
-import androidx.compose.foundation.layout.Arrangement
+import com.listener.presentation.theme.AppIcons
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import com.listener.presentation.components.Artwork
+import com.listener.presentation.components.ProgressLine
+import com.listener.presentation.theme.pressFeedback
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyRow
+import com.listener.presentation.components.MediaRow
+import com.listener.presentation.components.Pill
+import com.listener.presentation.components.ScreenGutter
+import com.listener.presentation.components.SectionTitle
+import com.listener.presentation.theme.artworkTone
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,11 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Podcasts
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -24,8 +38,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +53,6 @@ import com.listener.data.local.db.entity.PodcastEpisodeEntity
 import com.listener.data.local.db.entity.RecentLearningEntity
 import com.listener.presentation.components.ContentBottomSheet
 import com.listener.presentation.components.EmptyState
-import com.listener.presentation.components.ListenerCard
 import com.listener.presentation.components.LoadingState
 import com.listener.presentation.components.PlaylistSelectDialog
 import com.listener.presentation.theme.ListenerTheme
@@ -53,6 +64,7 @@ fun HomeScreen(
     onNavigateToPodcast: () -> Unit = {},
     onNavigateToContinueLearning: () -> Unit = {},
     onNavigateToTranscription: (sourceId: String) -> Unit = {},
+    onNavigateToPodcastDetail: (feedUrl: String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -64,92 +76,127 @@ fun HomeScreen(
     var selectedSourceTypeForPlaylist by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Home",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         when {
             uiState.isLoading -> {
                 LoadingState(modifier = Modifier.padding(padding))
             }
             !uiState.hasSubscriptions && uiState.recentLearnings.isEmpty() -> {
-                EmptyState(
-                    icon = Icons.Outlined.School,
-                    title = "Start Learning",
-                    description = "Subscribe to podcasts or add media files to begin your language learning journey",
-                    actionLabel = "Browse Podcasts",
-                    onAction = onNavigateToPodcast,
-                    modifier = Modifier.padding(padding)
-                )
+                Column(modifier = Modifier.padding(padding)) {
+                    HomeHeader()
+                    EmptyState(
+                        icon = AppIcons.School,
+                        title = "학습 시작",
+                        description = "팟캐스트를 구독하거나 미디어 파일을 추가해 학습을 시작해 보세요",
+                        actionLabel = "팟캐스트 둘러보기",
+                        onAction = onNavigateToPodcast
+                    )
+                }
             }
             else -> {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(vertical = 16.dp)
+                    contentPadding = PaddingValues(bottom = 32.dp)
                 ) {
-                    // Continue Learning Section
+                    item { HomeHeader() }
+
+                    // 이어서 학습: 가장 최근 하나는 아트워크 톤 카드, 나머지는 행
                     if (uiState.recentLearnings.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = "Continue Learning",
-                                onSeeAll = onNavigateToContinueLearning
+                        val hero = uiState.recentLearnings.first()
+                        item(key = "hero-${hero.sourceId}") {
+                            ContinueHeroCard(
+                                learning = hero,
+                                onClick = { onNavigateToPlayer(hero.sourceId) },
+                                modifier = Modifier
+                                    .padding(horizontal = ScreenGutter)
+                                    .animateItem()
                             )
                         }
 
-                        items(
-                            items = uiState.recentLearnings,
-                            key = { it.sourceId }
-                        ) { learning ->
-                            RecentLearningItem(
-                                learning = learning,
-                                onClick = { onNavigateToPlayer(learning.sourceId) },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
+                        val rest = uiState.recentLearnings.drop(1)
+                        if (rest.isNotEmpty()) {
+                            item(key = "continue-title") {
+                                SectionTitle(
+                                    title = "이어서 학습",
+                                    actionLabel = "전체 보기",
+                                    onAction = onNavigateToContinueLearning
+                                )
+                            }
+                            items(
+                                items = rest,
+                                key = { it.sourceId }
+                            ) { learning ->
+                                RecentLearningItem(
+                                    learning = learning,
+                                    onClick = { onNavigateToPlayer(learning.sourceId) },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
-
-                        item { Spacer(modifier = Modifier.height(16.dp)) }
                     }
 
-                    // New Episodes Section
+                    // 새 에피소드: 가로로 넘기는 큰 아트워크 타일
                     if (uiState.newEpisodes.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = "New Episodes",
-                                onSeeAll = onNavigateToPodcast
+                        item(key = "new-title") {
+                            SectionTitle(
+                                title = "새 에피소드",
+                                actionLabel = "전체 보기",
+                                onAction = onNavigateToPodcast
                             )
                         }
-
-                        items(
-                            items = uiState.newEpisodes,
-                            key = { it.id }
-                        ) { episode ->
-                            NewEpisodeItem(
-                                episode = episode,
-                                podcastName = uiState.podcastNames[episode.feedUrl],
-                                onClick = { selectedEpisode = episode },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
+                        item(key = "new-row") {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = ScreenGutter),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                items(uiState.newEpisodes, key = { it.id }) { episode ->
+                                    EpisodeTile(
+                                        episode = episode,
+                                        podcastName = uiState.podcastNames[episode.feedUrl],
+                                        artworkUrl = uiState.podcastArtwork[episode.feedUrl],
+                                        onClick = { selectedEpisode = episode },
+                                        modifier = Modifier.animateItem()
+                                    )
+                                }
+                            }
                         }
                     } else if (uiState.hasSubscriptions) {
-                        item {
-                            EmptyState(
-                                icon = Icons.Outlined.Podcasts,
-                                title = "No New Episodes",
-                                description = "Your subscribed podcasts are up to date",
-                                modifier = Modifier.padding(32.dp)
+                        item(key = "new-empty") {
+                            SectionTitle(title = "새 에피소드")
+                            Text(
+                                text = "구독한 팟캐스트의 새 에피소드를 모두 확인했어요",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = ScreenGutter)
                             )
+                        }
+                    }
+
+                    // 내 팟캐스트: 아트워크 줄
+                    if (uiState.podcastNames.isNotEmpty()) {
+                        item(key = "shows-title") {
+                            SectionTitle(
+                                title = "내 팟캐스트",
+                                actionLabel = "전체 보기",
+                                onAction = onNavigateToPodcast
+                            )
+                        }
+                        item(key = "shows-row") {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = ScreenGutter),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                items(uiState.podcastNames.entries.toList(), key = { it.key }) { (feedUrl, name) ->
+                                    ShowTile(
+                                        name = name,
+                                        artworkUrl = uiState.podcastArtwork[feedUrl],
+                                        onClick = { onNavigateToPodcastDetail(feedUrl) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -161,7 +208,7 @@ fun HomeScreen(
     selectedEpisode?.let { episode ->
         ContentBottomSheet(
             title = episode.title,
-            subtitle = "Podcast Episode",
+            subtitle = "팟캐스트 에피소드",
             description = episode.description,
             durationMs = episode.durationMs,
             pubDate = episode.pubDate,
@@ -241,12 +288,12 @@ private fun CreatePlaylistDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Playlist") },
+        title = { Text("새 플레이리스트") },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Playlist name") },
+                label = { Text("플레이리스트 이름") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -256,36 +303,206 @@ private fun CreatePlaylistDialog(
                 onClick = { onConfirm(name) },
                 enabled = name.isNotBlank()
             ) {
-                Text("Create")
+                Text("만들기")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("취소")
             }
         }
     )
 }
 
 @Composable
-private fun SectionHeader(
-    title: String,
-    onSeeAll: (() -> Unit)? = null
-) {
+private fun HomeHeader() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = ScreenGutter, end = ScreenGutter, top = 20.dp, bottom = 20.dp),
+        verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium
+            text = "listener",
+            style = MaterialTheme.typography.headlineLarge
         )
-        if (onSeeAll != null) {
-            TextButton(onClick = onSeeAll) {
-                Text("See All")
+        Box(
+            modifier = Modifier
+                .padding(start = 3.dp, bottom = 7.dp)
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
+/** 새 에피소드 타일: 큰 아트워크 위, 제목 두 줄, 팟캐스트·길이. */
+@Composable
+private fun EpisodeTile(
+    episode: PodcastEpisodeEntity,
+    podcastName: String?,
+    artworkUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .width(156.dp)
+            .pressFeedback(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    ) {
+        Box {
+            Artwork(imageUrl = artworkUrl, size = 156)
+            if (episode.isNew) {
+                Pill(
+                    text = "신규",
+                    container = MaterialTheme.colorScheme.primary,
+                    content = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = episode.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            minLines = 2
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = buildString {
+                podcastName?.let { append(it) }
+                episode.durationMs?.let {
+                    if (isNotEmpty()) append(" · ")
+                    append(formatDuration(it))
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** 내 팟캐스트 타일: 아트워크와 이름 한 줄. */
+@Composable
+private fun ShowTile(
+    name: String,
+    artworkUrl: String?,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = Modifier
+            .width(96.dp)
+            .pressFeedback(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    ) {
+        Artwork(imageUrl = artworkUrl, size = 96)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** 가장 최근 학습 하나를 크게: 아트워크, 제목, 청크 진행, 라임 재생 버튼. */
+@Composable
+private fun ContinueHeroCard(
+    learning: RecentLearningEntity,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val progress = if (learning.totalChunks > 0) {
+        learning.currentChunkIndex.toFloat() / learning.totalChunks
+    } else 0f
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .pressFeedback(interactionSource)
+            .clip(MaterialTheme.shapes.large)
+            .background(artworkTone(learning.thumbnailUrl, base = MaterialTheme.colorScheme.surfaceContainer, darkAmount = 0.35f, lightAmount = 0.22f))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Artwork(imageUrl = learning.thumbnailUrl, size = 96)
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "이어서 듣기",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = learning.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (learning.subtitle.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = learning.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "${learning.currentChunkIndex + 1}",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = " / ${learning.totalChunks} 청크",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 5.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                ProgressLine(progress = progress)
+            }
+            Spacer(modifier = Modifier.width(20.dp))
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.PlayArrow,
+                    contentDescription = "이어서 학습",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(30.dp)
+                )
             }
         }
     }
@@ -301,34 +518,14 @@ private fun RecentLearningItem(
         learning.currentChunkIndex.toFloat() / learning.totalChunks
     } else 0f
 
-    ListenerCard(
+    MediaRow(
         title = learning.title,
-        subtitle = learning.subtitle,
+        artworkUrl = learning.thumbnailUrl,
+        meta = buildString {
+            if (learning.subtitle.isNotEmpty()) append(learning.subtitle).append(" · ")
+            append("${learning.currentChunkIndex + 1} / ${learning.totalChunks} 청크")
+        },
         progress = progress,
-        onClick = onClick,
-        modifier = modifier
-    )
-}
-
-@Composable
-private fun NewEpisodeItem(
-    episode: PodcastEpisodeEntity,
-    podcastName: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val subtitle = buildString {
-        podcastName?.let { append(it) }
-        episode.durationMs?.let {
-            if (isNotEmpty()) append(" · ")
-            append(formatDuration(it))
-        }
-    }
-
-    ListenerCard(
-        title = episode.title,
-        subtitle = subtitle,
-        badge = if (episode.isNew) "NEW" else null,
         onClick = onClick,
         modifier = modifier
     )
@@ -337,7 +534,7 @@ private fun NewEpisodeItem(
 private fun formatDuration(ms: Long?): String {
     if (ms == null) return ""
     val minutes = ms / 60000
-    return "${minutes}min"
+    return "${minutes}분"
 }
 
 @Preview(showBackground = true)

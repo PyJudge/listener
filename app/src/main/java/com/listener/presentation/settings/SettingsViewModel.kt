@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
@@ -78,7 +79,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setGapRatio(ratio: Float) {
         viewModelScope.launch {
-            settingsRepository.setDefaultGapRatio(ratio)
+            settingsRepository.setDefaultGapRatio((ratio * 10).roundToInt() / 10f)
         }
     }
 
@@ -97,7 +98,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setMinChunkDuration(seconds: Float) {
         viewModelScope.launch {
-            settingsRepository.setMinChunkMs((seconds * 1000).toLong())
+            settingsRepository.setMinChunkMs((seconds * 10).roundToInt() * 100L)
         }
     }
 
@@ -115,7 +116,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setMaxChunkDuration(seconds: Float) {
         viewModelScope.launch {
-            settingsRepository.setMaxChunkMs((seconds * 1000).toLong())
+            settingsRepository.setMaxChunkMs(seconds.roundToInt() * 1000L)
         }
     }
 

@@ -25,6 +25,7 @@ data class HomeUiState(
     val playlists: List<PlaylistEntity> = emptyList(),
     val playlistItemCounts: Map<Long, Int> = emptyMap(),
     val podcastNames: Map<String, String> = emptyMap(), // feedUrl -> podcastName
+    val podcastArtwork: Map<String, String> = emptyMap(), // feedUrl -> artworkUrl
     val isLoading: Boolean = false,
     val hasSubscriptions: Boolean = false,
     val showCreatePlaylistDialog: Boolean = false
@@ -64,6 +65,7 @@ class HomeViewModel @Inject constructor(
             ) { learnings, episodes, subscriptions, playlists ->
                 // Build podcast name map
                 val nameMap = subscriptions.associate { it.feedUrl to it.title }
+                val artworkMap = subscriptions.mapNotNull { sub -> sub.artworkUrl?.let { sub.feedUrl to it } }.toMap()
 
                 // Calculate playlist item counts
                 val itemCounts = playlists.associate { playlist ->
@@ -76,6 +78,7 @@ class HomeViewModel @Inject constructor(
                     playlists = playlists,
                     playlistItemCounts = itemCounts,
                     podcastNames = nameMap,
+                    podcastArtwork = artworkMap,
                     isLoading = false,
                     hasSubscriptions = subscriptions.isNotEmpty(),
                     showCreatePlaylistDialog = _uiState.value.showCreatePlaylistDialog

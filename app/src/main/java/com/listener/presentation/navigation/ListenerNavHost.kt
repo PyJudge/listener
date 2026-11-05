@@ -59,6 +59,9 @@ fun ListenerNavHost(
                 onNavigateToPlayer = { sourceId ->
                     navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId))
                 },
+                onNavigateToPodcastDetail = { feedUrl ->
+                    navController.navigate(Screen.PodcastDetail.createRoute(feedUrl))
+                },
                 onNavigateToPodcast = {
                     navController.navigate(Screen.Podcast.route) {
                         popUpTo(navController.graph.startDestinationId) {

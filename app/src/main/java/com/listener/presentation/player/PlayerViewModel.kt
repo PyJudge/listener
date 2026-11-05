@@ -207,7 +207,7 @@ class PlayerViewModel @Inject constructor(
             } else {
                 Log.e(TAG, "Cannot set content: audioFilePath=$audioFilePath")
                 _uiState.update {
-                    it.copy(error = "오디오 파일을 불러올 수 없습니다. 로컬 파일이면 미디어 파일에서 다시 추가해 주세요.")
+                    it.copy(error = "오디오 파일을 불러올 수 없어요. 기기에 있는 파일이면 미디어 파일에서 다시 추가해 주세요.")
                 }
             }
         }
@@ -277,7 +277,7 @@ class PlayerViewModel @Inject constructor(
                 loadContent(
                     sourceId = localFile.contentHash,
                     title = localFile.displayName,
-                    subtitle = "Local file",
+                    subtitle = "미디어 파일",
                     artworkUrl = null
                 )
                 return@launch
@@ -287,7 +287,7 @@ class PlayerViewModel @Inject constructor(
             Log.d(TAG, "No metadata found, loading with sourceId only")
             loadContent(
                 sourceId = sourceId,
-                title = "Unknown",
+                title = "제목 없음",
                 subtitle = "",
                 artworkUrl = null
             )
@@ -480,7 +480,7 @@ class PlayerViewModel @Inject constructor(
                     loadContent(
                         sourceId = file.contentHash,
                         title = file.displayName,
-                        subtitle = "Local file",
+                        subtitle = "미디어 파일",
                         artworkUrl = null
                     )
                 }

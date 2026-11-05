@@ -1,5 +1,19 @@
 package com.listener.presentation.podcast
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextOverflow
+import com.listener.presentation.components.CircleIconButton
+import com.listener.presentation.components.ScreenGutter
+import com.listener.presentation.components.ScreenTitle
+import com.listener.presentation.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -15,9 +29,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,28 +78,20 @@ fun PodcastScreen(
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
+    val haptic = LocalHapticFeedback.current
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Podcasts",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                },
-                actions = {
-                    IconButton(onClick = onNavigateToSearch) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search podcasts"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+            ScreenTitle(title = "팟캐스트") {
+                CircleIconButton(
+                    icon = AppIcons.Search,
+                    contentDescription = "팟캐스트 검색",
+                    onClick = onNavigateToSearch
                 )
-            )
-        }
+                Spacer(modifier = Modifier.width(12.dp))
+            }
+        },
+        contentWindowInsets = WindowInsets(0)
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues)) {
             when {
@@ -97,10 +100,10 @@ fun PodcastScreen(
                 }
                 uiState.subscriptions.isEmpty() -> {
                     EmptyState(
-                        icon = Icons.Outlined.Podcasts,
-                        title = "No Subscriptions",
-                        description = "Search and subscribe to your favorite podcasts to start learning",
-                        actionLabel = "Search Podcasts",
+                        icon = AppIcons.Podcasts,
+                        title = "구독한 팟캐스트 없음",
+                        description = "좋아하는 팟캐스트를 검색하고 구독해 학습을 시작해 보세요",
+                        actionLabel = "팟캐스트 검색",
                         onAction = onNavigateToSearch
                     )
                 }
@@ -111,9 +114,9 @@ fun PodcastScreen(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(3),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(start = ScreenGutter, end = ScreenGutter, top = 8.dp, bottom = 32.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
                         itemsIndexed(
                             items = uiState.subscriptions,
@@ -135,13 +138,14 @@ fun PodcastScreen(
                                                         dragOffsetY.roundToInt()
                                                     )
                                                 }
-                                                .scale(1.1f)
+                                                .scale(1.04f)
                                         } else Modifier
                                     )
                                     .pointerInput(index) {
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = {
                                                 wasLongPressed = true
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 draggingIndex = index
                                                 dragOffsetX = 0f
                                                 dragOffsetY = 0f
@@ -160,7 +164,7 @@ fun PodcastScreen(
                                                     // Calculate target index based on drag offset
                                                     val columns = 3
                                                     val itemWidth = 120.dp.toPx()
-                                                    val itemHeight = 120.dp.toPx()
+                                                    val itemHeight = 165.dp.toPx() // 아트워크 + 이름 두 줄
 
                                                     val colOffset = (dragOffsetX / itemWidth).roundToInt()
                                                     val rowOffset = (dragOffsetY / itemHeight).roundToInt()
@@ -221,18 +225,18 @@ fun PodcastScreen(
         AlertDialog(
             onDismissRequest = { showUnsubscribeDialog = null },
             title = { Text("구독 취소") },
-            text = { Text("'${podcast.title}' 구독을 취소하시겠습니까?") },
+            text = { Text("'${podcast.title}' 구독을 취소할까요?") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.unsubscribe(podcast.feedUrl)
                     showUnsubscribeDialog = null
                 }) {
-                    Text("취소하기")
+                    Text("구독 취소")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showUnsubscribeDialog = null }) {
-                    Text("아니오")
+                    Text("닫기")
                 }
             }
         )
@@ -244,22 +248,33 @@ private fun PodcastGridItem(
     podcast: SubscribedPodcastEntity,
     isDragging: Boolean
 ) {
-    Box(
+    Column(
         modifier = Modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (isDragging) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant
-            )
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
     ) {
-        AsyncImage(
-            model = podcast.artworkUrl,
-            contentDescription = podcast.title,
-            contentScale = ContentScale.Crop,
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        ) {
+            AsyncImage(
+                model = podcast.artworkUrl,
+                contentDescription = podcast.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = podcast.title,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp)
         )
     }
 }

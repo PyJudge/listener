@@ -232,16 +232,16 @@ class TranscriptionQueueManager @Inject constructor(
                 val episode = podcastDao.getEpisode(sourceId)
                 if (episode != null) {
                     val podcast = podcastDao.getSubscription(episode.feedUrl)
-                    Pair(episode.title, podcast?.title ?: "Podcast")
+                    Pair(episode.title, podcast?.title ?: "팟캐스트")
                 } else {
-                    Pair("Unknown Episode", "Podcast")
+                    Pair("알 수 없는 에피소드", "팟캐스트")
                 }
             }
             "LOCAL_FILE" -> {
                 val file = localFileDao.getFile(sourceId)
-                Pair(file?.displayName ?: "Unknown File", "Local File")
+                Pair(file?.displayName ?: "알 수 없는 파일", "로컬 파일")
             }
-            else -> Pair("Unknown", "Unknown")
+            else -> Pair("알 수 없음", "알 수 없음")
         }
     }
 

@@ -1,16 +1,6 @@
 package com.listener.presentation.navigation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Podcasts
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AudioFile
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Podcasts
-import androidx.compose.material.icons.outlined.Settings
+import com.listener.presentation.theme.AppIcons
 import androidx.compose.ui.graphics.vector.ImageVector
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -23,16 +13,16 @@ sealed class Screen(
 ) {
     data object Home : Screen(
         route = "home",
-        title = "Home",
-        selectedIcon = Icons.Filled.Home,
-        unselectedIcon = Icons.Outlined.Home
+        title = "홈",
+        selectedIcon = AppIcons.Home,
+        unselectedIcon = AppIcons.Home
     )
 
     data object Playlist : Screen(
         route = "playlist",
-        title = "Playlist",
-        selectedIcon = Icons.AutoMirrored.Filled.QueueMusic,
-        unselectedIcon = Icons.AutoMirrored.Outlined.QueueMusic
+        title = "플레이리스트",
+        selectedIcon = AppIcons.QueueMusic,
+        unselectedIcon = AppIcons.QueueMusic
     )
 
     data object PlaylistDetail : Screen(route = "playlist/{playlistId}") {
@@ -45,9 +35,9 @@ sealed class Screen(
 
     data object Podcast : Screen(
         route = "podcast",
-        title = "Podcast",
-        selectedIcon = Icons.Filled.Podcasts,
-        unselectedIcon = Icons.Outlined.Podcasts
+        title = "팟캐스트",
+        selectedIcon = AppIcons.Podcasts,
+        unselectedIcon = AppIcons.Podcasts
     )
 
     data object PodcastSearch : Screen(route = "podcast/search")
@@ -64,16 +54,16 @@ sealed class Screen(
 
     data object MediaFile : Screen(
         route = "media",
-        title = "Media",
-        selectedIcon = Icons.Filled.AudioFile,
-        unselectedIcon = Icons.Outlined.AudioFile
+        title = "미디어",
+        selectedIcon = AppIcons.AudioFile,
+        unselectedIcon = AppIcons.AudioFile
     )
 
     data object Settings : Screen(
         route = "settings",
-        title = "Settings",
-        selectedIcon = Icons.Filled.Settings,
-        unselectedIcon = Icons.Outlined.Settings
+        title = "설정",
+        selectedIcon = AppIcons.Settings,
+        unselectedIcon = AppIcons.Settings
     )
 
     data object Transcription : Screen(route = "transcription/{sourceId}") {

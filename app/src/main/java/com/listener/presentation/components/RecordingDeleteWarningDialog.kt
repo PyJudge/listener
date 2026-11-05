@@ -20,9 +20,9 @@ fun RecordingDeleteWarningDialog(
         title = { Text("녹음 삭제 경고") },
         text = {
             Text(
-                "전사 설정을 변경하면 학습 구간이 재계산됩니다.\n\n" +
-                "현재 저장된 녹음 ${recordingCount}개가 삭제됩니다.\n\n" +
-                "계속하시겠습니까?"
+                "전사 설정을 바꾸면 학습 구간을 다시 계산해요.\n\n" +
+                "지금 저장된 녹음 ${recordingCount}개가 삭제돼요.\n\n" +
+                "계속할까요?"
             )
         },
         confirmButton = {
