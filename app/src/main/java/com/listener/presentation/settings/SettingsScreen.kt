@@ -102,7 +102,7 @@ fun SettingsScreen(
                 GroupDivider()
                 SwitchRow(
                     title = "자동 녹음",
-                    subtitle = "공백 동안 내 목소리를 녹음해요",
+                    subtitle = "공백 동안 내 목소리를 녹음합니다",
                     checked = settings.autoRecordingEnabled,
                     onCheckedChange = { viewModel.setAutoRecording(it) }
                 )
@@ -161,7 +161,7 @@ fun SettingsScreen(
 
         // 고급
         item {
-            Group(title = "고급", footer = "앱을 다시 시작하면 적용돼요.") {
+            Group(title = "고급", footer = "앱을 다시 시작하면 적용됩니다.") {
                 SliderRow(
                     title = "최소 청크 길이",
                     value = settings.minChunkMs / 1000f,
@@ -173,14 +173,14 @@ fun SettingsScreen(
                 GroupDivider()
                 SwitchRow(
                     title = "문장 단위로만 나누기",
-                    subtitle = if (settings.sentenceOnly) "마침표·물음표·느낌표에서 나눠요" else "쉼표에서도 나눠요",
+                    subtitle = if (settings.sentenceOnly) "마침표·물음표·느낌표에서 나눕니다" else "쉼표에서도 나눕니다",
                     checked = settings.sentenceOnly,
                     onCheckedChange = { viewModel.setSentenceOnly(it) }
                 )
                 GroupDivider()
                 SwitchRow(
                     title = "긴 청크 나누기",
-                    subtitle = "마침표 없이 긴 청크를 쉬는 지점에서 나눠요",
+                    subtitle = "마침표 없이 긴 청크를 쉬는 지점에서 나눕니다",
                     checked = settings.splitLongChunks,
                     onCheckedChange = { viewModel.setSplitLongChunks(it) }
                 )
@@ -198,7 +198,7 @@ fun SettingsScreen(
                 GroupDivider()
                 SwitchRow(
                     title = "전처리 건너뛰기",
-                    subtitle = "작거나 이미 최적화된 파일은 바로 전사해요",
+                    subtitle = "작거나 이미 최적화된 파일은 바로 전사합니다",
                     checked = settings.skipPreprocessingForSmallFiles,
                     onCheckedChange = { viewModel.setSkipPreprocessing(it) }
                 )
@@ -242,7 +242,7 @@ fun SettingsScreen(
     if (uiState.showApiKeyDialog) {
         ApiKeyDialog(
             title = "OpenAI API 키",
-            description = "전사에 쓸 OpenAI API 키를 입력해 주세요.",
+            description = "전사에 쓸 OpenAI API 키를 입력해 주십시오.",
             hint = null,
             currentKey = settings.openAiApiKey,
             onSave = { viewModel.setApiKey(it) },
@@ -253,8 +253,8 @@ fun SettingsScreen(
     if (uiState.showGroqApiKeyDialog) {
         ApiKeyDialog(
             title = "Groq API 키",
-            description = "빠른 전사에 쓸 Groq API 키를 입력해 주세요.",
-            hint = "키는 console.groq.com에서 받을 수 있어요",
+            description = "빠른 전사에 쓸 Groq API 키를 입력해 주십시오.",
+            hint = "키는 console.groq.com에서 받을 수 있습니다",
             currentKey = settings.groqApiKey,
             onSave = { viewModel.setGroqApiKey(it) },
             onDismiss = { viewModel.dismissGroqApiKeyDialog() }
@@ -266,10 +266,10 @@ fun SettingsScreen(
             onDismissRequest = { viewModel.dismissClearCacheDialog() },
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             shape = MaterialTheme.shapes.extraLarge,
-            title = { Text("캐시를 비울까요?") },
+            title = { Text("캐시를 비우시겠습니까?") },
             text = {
                 Text(
-                    "캐시된 오디오(${formatSize(uiState.audioCacheSize)})를 모두 삭제해요. 다운로드한 콘텐츠는 다시 받아야 해요.",
+                    "캐시된 오디오(${formatSize(uiState.audioCacheSize)})를 모두 삭제합니다. 다운로드한 콘텐츠는 다시 받아야 합니다.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },

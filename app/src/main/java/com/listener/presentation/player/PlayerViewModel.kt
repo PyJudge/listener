@@ -207,7 +207,7 @@ class PlayerViewModel @Inject constructor(
             } else {
                 Log.e(TAG, "Cannot set content: audioFilePath=$audioFilePath")
                 _uiState.update {
-                    it.copy(error = "오디오 파일을 불러올 수 없어요. 기기에 있는 파일이면 미디어 파일에서 다시 추가해 주세요.")
+                    it.copy(error = "오디오 파일을 불러올 수 없습니다. 기기에 있는 파일이면 미디어 파일에서 다시 추가해 주십시오.")
                 }
             }
         }

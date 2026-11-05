@@ -169,10 +169,10 @@ private enum class Phase { PROGRESS, ERROR, DONE }
 private data class StepInfo(val label: String, val detail: String)
 
 private val steps = listOf(
-    StepInfo("다운로드", "오디오 파일을 받고 있어요"),
-    StepInfo("전처리", "전사하기 좋게 압축하고 있어요"),
-    StepInfo("전사", "오디오 길이에 따라 몇 분 걸릴 수 있어요"),
-    StepInfo("청크 만들기", "학습 청크를 만들고 있어요")
+    StepInfo("다운로드", "오디오 파일을 받고 있습니다"),
+    StepInfo("전처리", "전사하기 좋게 압축하고 있습니다"),
+    StepInfo("전사", "오디오 길이에 따라 몇 분 걸릴 수 있습니다"),
+    StepInfo("청크 만들기", "학습 청크를 만들고 있습니다")
 )
 
 private fun activeIndex(step: UiTranscriptionStep): Int = when (step) {
@@ -422,7 +422,7 @@ private fun CompleteContent(
         }
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "학습 청크 ${chunkCount}개를 만들었어요",
+            text = "학습 청크 ${chunkCount}개를 만들었습니다",
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center
         )

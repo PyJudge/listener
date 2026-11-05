@@ -54,7 +54,7 @@ fun PlaylistSelectDialog(
             Column {
                 if (playlists.isEmpty()) {
                     Text(
-                        text = "플레이리스트가 없어요.\n새 플레이리스트를 만들어 보세요.",
+                        text = "플레이리스트가 없습니다.\n새 플레이리스트를 만들어 보십시오.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)

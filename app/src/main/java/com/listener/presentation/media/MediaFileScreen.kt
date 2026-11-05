@@ -103,7 +103,7 @@ fun MediaFileScreen(
                     EmptyState(
                         icon = AppIcons.AudioFile,
                         title = "미디어 파일 없음",
-                        description = "기기에 있는 오디오 파일을 추가해 듣기 연습을 해 보세요",
+                        description = "기기에 있는 오디오 파일을 추가해 듣기 연습을 해 보십시오",
                         actionLabel = "파일 추가",
                         onAction = openPicker
                     )
@@ -144,7 +144,7 @@ fun MediaFileScreen(
                 swipeResetSignal++
             },
             title = { Text("파일 삭제") },
-            text = { Text("\"${file.displayName}\" 파일을 삭제할까요?") },
+            text = { Text("\"${file.displayName}\" 파일을 삭제하시겠습니까?") },
             confirmButton = {
                 TextButton(
                     onClick = {

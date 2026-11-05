@@ -73,8 +73,8 @@ fun TranscriptionQueueScreen(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = AppIcons.Queue,
-                    title = "전사할 콘텐츠가 없어요",
-                    description = "팟캐스트나 오디오 파일을 추가해 주세요"
+                    title = "전사할 콘텐츠가 없습니다",
+                    description = "팟캐스트나 오디오 파일을 추가해 주십시오"
                 )
             }
         } else {

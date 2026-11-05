@@ -63,7 +63,7 @@ class FolderDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val folder = folderDao.getFolder(folderId)
             if (folder == null) {
-                _uiState.value = FolderDetailUiState.Error("폴더를 찾을 수 없어요")
+                _uiState.value = FolderDetailUiState.Error("폴더를 찾을 수 없습니다")
                 return@launch
             }
 

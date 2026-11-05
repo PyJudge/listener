@@ -109,7 +109,7 @@ fun PodcastDetailScreen(
     ) {
         when (val state = uiState) {
             is PodcastDetailUiState.Loading -> {
-                LoadingState(message = "에피소드를 불러오는 중이에요")
+                LoadingState(message = "에피소드를 불러오는 중입니다")
             }
 
             is PodcastDetailUiState.Error -> {
@@ -234,7 +234,7 @@ private fun SuccessContent(
             if (isRefreshing && episodes.isEmpty()) {
                 item(key = "loading") {
                     LoadingState(
-                        message = "에피소드를 불러오는 중이에요",
+                        message = "에피소드를 불러오는 중입니다",
                         modifier = Modifier.height(240.dp)
                     )
                 }
@@ -243,7 +243,7 @@ private fun SuccessContent(
                     EmptyState(
                         icon = AppIcons.Podcasts,
                         title = "에피소드 없음",
-                        description = "아래로 당겨 새 에피소드를 확인해 보세요"
+                        description = "아래로 당겨 새 에피소드를 확인해 보십시오"
                     )
                 }
             } else {
@@ -349,7 +349,7 @@ private fun ErrorContent(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "불러오지 못했어요",
+                text = "불러오지 못했습니다",
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.height(8.dp))

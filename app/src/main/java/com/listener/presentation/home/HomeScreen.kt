@@ -88,7 +88,7 @@ fun HomeScreen(
                     EmptyState(
                         icon = AppIcons.School,
                         title = "학습 시작",
-                        description = "팟캐스트를 구독하거나 미디어 파일을 추가해 학습을 시작해 보세요",
+                        description = "팟캐스트를 구독하거나 미디어 파일을 추가해 학습을 시작해 보십시오",
                         actionLabel = "팟캐스트 둘러보기",
                         onAction = onNavigateToPodcast
                     )
@@ -167,7 +167,7 @@ fun HomeScreen(
                         item(key = "new-empty") {
                             SectionTitle(title = "새 에피소드")
                             Text(
-                                text = "구독한 팟캐스트의 새 에피소드를 모두 확인했어요",
+                                text = "구독한 팟캐스트의 새 에피소드를 모두 확인했습니다",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = ScreenGutter)

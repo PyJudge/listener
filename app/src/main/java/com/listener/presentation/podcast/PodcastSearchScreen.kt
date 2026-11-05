@@ -142,18 +142,18 @@ fun PodcastSearchScreen(
                 SearchContent.LOADING -> SkeletonList()
                 SearchContent.ERROR -> EmptyState(
                     icon = AppIcons.Error,
-                    title = "검색하지 못했어요",
+                    title = "검색하지 못했습니다",
                     description = uiState.error ?: "알 수 없는 오류"
                 )
                 SearchContent.PROMPT -> EmptyState(
                     icon = AppIcons.Search,
                     title = "팟캐스트 찾기",
-                    description = "이름이나 주제로 팟캐스트를 찾아보세요"
+                    description = "이름이나 주제로 팟캐스트를 찾아보십시오"
                 )
                 SearchContent.NO_RESULT -> EmptyState(
                     icon = AppIcons.Search,
                     title = "검색 결과 없음",
-                    description = "다른 검색어로 찾아보세요"
+                    description = "다른 검색어로 찾아보십시오"
                 )
                 SearchContent.RESULTS -> LazyColumn(
                     state = listState,

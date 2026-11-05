@@ -184,7 +184,7 @@ class TranscriptionRepositoryImpl @Inject constructor(
             if (!transcriptionService.hasApiKey()) {
                 _transcriptionState.value = TranscriptionState.Error(
                     sourceId = sourceId,
-                    message = "${transcriptionService.providerName} API 키가 없어요. 설정에서 API 키를 입력해 주세요."
+                    message = "${transcriptionService.providerName} API 키가 없습니다. 설정에서 API 키를 입력해 주십시오."
                 )
                 return
             }
@@ -290,7 +290,7 @@ class TranscriptionRepositoryImpl @Inject constructor(
                 cleanupCaches(sourceId)
                 _transcriptionState.value = TranscriptionState.Error(
                     sourceId = sourceId,
-                    message = "전사 요청 시간이 초과되었습니다 (15분). 네트워크 상태를 확인해주세요."
+                    message = "전사 요청 시간이 초과되었습니다 (15분). 네트워크 상태를 확인해 주십시오."
                 )
                 return
             }

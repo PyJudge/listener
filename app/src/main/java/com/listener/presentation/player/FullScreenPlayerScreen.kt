@@ -152,7 +152,7 @@ fun FullScreenPlayerScreen(
             // BUG-C3 Fix: 권한 거부 시 토스트 표시하고 LR 모드 유지
             Toast.makeText(
                 context,
-                "녹음 권한이 없어 L/R 모드로 유지돼요",
+                "녹음 권한이 없어 L/R 모드로 유지됩니다",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -474,7 +474,7 @@ private fun ModernHeader(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = subtitle.ifEmpty { "재생할 항목을 골라 주세요" },
+                    text = subtitle.ifEmpty { "재생할 항목을 골라 주십시오" },
                     style = MaterialTheme.typography.bodySmall,
                     color = InkMuted,
                     maxLines = 1,

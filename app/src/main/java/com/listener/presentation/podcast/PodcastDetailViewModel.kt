@@ -46,7 +46,7 @@ class PodcastDetailViewModel @Inject constructor(
             val podcast = podcastRepository.getSubscription(feedUrl)
 
             if (podcast == null) {
-                _uiState.value = PodcastDetailUiState.Error("팟캐스트를 찾을 수 없어요")
+                _uiState.value = PodcastDetailUiState.Error("팟캐스트를 찾을 수 없습니다")
                 return@launch
             }
 
@@ -96,7 +96,7 @@ class PodcastDetailViewModel @Inject constructor(
                                         isRefreshing = false
                                     )
                                 } else {
-                                    PodcastDetailUiState.Error("팟캐스트를 찾을 수 없어요")
+                                    PodcastDetailUiState.Error("팟캐스트를 찾을 수 없습니다")
                                 }
                             }
                             else -> currentState
@@ -108,7 +108,7 @@ class PodcastDetailViewModel @Inject constructor(
                         when (currentState) {
                             is PodcastDetailUiState.Success -> currentState.copy(isRefreshing = false)
                             is PodcastDetailUiState.Loading -> PodcastDetailUiState.Error(
-                                error.message ?: "에피소드를 불러오지 못했어요"
+                                error.message ?: "에피소드를 불러오지 못했습니다"
                             )
                             else -> currentState
                         }

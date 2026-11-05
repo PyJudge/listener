@@ -73,8 +73,8 @@ fun PlaylistScreen(
                 item(key = "playlists_empty") {
                     EmptyState(
                         icon = AppIcons.QueueMusic,
-                        title = "플레이리스트가 없어요",
-                        description = "새 플레이리스트를 만들어 보세요.",
+                        title = "플레이리스트가 없습니다",
+                        description = "새 플레이리스트를 만들어 보십시오.",
                         actionLabel = "새 플레이리스트",
                         onAction = { viewModel.showCreatePlaylistDialog() },
                         modifier = Modifier.animateItem(
@@ -144,7 +144,7 @@ fun PlaylistScreen(
             if (uiState.transcribedItems.isEmpty()) {
                 item(key = "transcribed_empty") {
                     Text(
-                        text = "아직 전사한 콘텐츠가 없어요",
+                        text = "아직 전사한 콘텐츠가 없습니다",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -186,7 +186,7 @@ fun PlaylistScreen(
     playlistToDelete?.let { playlist ->
         ConfirmDestructiveDialog(
             title = "플레이리스트 삭제",
-            message = "'${playlist.name}'을(를) 삭제할까요?",
+            message = "'${playlist.name}'을(를) 삭제하시겠습니까?",
             confirmLabel = "삭제",
             onDismiss = { playlistToDelete = null },
             onConfirm = {
@@ -200,7 +200,7 @@ fun PlaylistScreen(
     folderToDelete?.let { folder ->
         ConfirmDestructiveDialog(
             title = "폴더 삭제",
-            message = "'${folder.name}'을(를) 삭제할까요? 안에 있는 항목도 모두 삭제돼요.",
+            message = "'${folder.name}'을(를) 삭제하시겠습니까? 안에 있는 항목도 모두 삭제됩니다.",
             confirmLabel = "삭제",
             onDismiss = { folderToDelete = null },
             onConfirm = {

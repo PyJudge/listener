@@ -84,7 +84,7 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val playlist = playlistDao.getPlaylist(playlistId)
             if (playlist == null) {
-                _uiState.value = PlaylistDetailUiState.Error("플레이리스트를 찾을 수 없어요")
+                _uiState.value = PlaylistDetailUiState.Error("플레이리스트를 찾을 수 없습니다")
                 return@launch
             }
 
