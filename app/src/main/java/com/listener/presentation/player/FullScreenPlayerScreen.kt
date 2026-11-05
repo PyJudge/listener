@@ -194,7 +194,7 @@ fun FullScreenPlayerScreen(
     }
 
     // 아트워크 색을 깐 바탕. 위쪽을 아래로 끌어내리면 닫힌다.
-    val tone = artworkTone(playbackState.artworkUrl, darkAmount = 0.32f, lightAmount = 0.2f)
+    val tone = artworkTone(playbackState.artworkUrl)
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val dismissThreshold = with(LocalDensity.current) { 140.dp.toPx() }
     val dismissDrag = rememberDraggableState { delta ->

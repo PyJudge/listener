@@ -432,7 +432,7 @@ private fun ContinueHeroCard(
             .fillMaxWidth()
             .pressFeedback(interactionSource)
             .clip(MaterialTheme.shapes.large)
-            .background(artworkTone(learning.thumbnailUrl, base = MaterialTheme.colorScheme.surfaceContainer, darkAmount = 0.35f, lightAmount = 0.22f))
+            .background(artworkTone(learning.thumbnailUrl, base = MaterialTheme.colorScheme.surfaceContainer))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

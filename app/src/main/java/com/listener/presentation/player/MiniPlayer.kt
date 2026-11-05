@@ -121,7 +121,7 @@ fun MiniPlayer(
                 }
                 .pressFeedback(interactionSource)
                 .clip(MaterialTheme.shapes.medium)
-                .background(artworkTone(state.artworkUrl, base = MaterialTheme.colorScheme.surfaceContainerHighest, darkAmount = 0.3f, lightAmount = 0.2f))
+                .background(artworkTone(state.artworkUrl, base = MaterialTheme.colorScheme.surfaceContainerHighest))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
