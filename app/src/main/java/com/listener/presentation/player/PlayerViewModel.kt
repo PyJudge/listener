@@ -188,8 +188,9 @@ class PlayerViewModel @Inject constructor(
                 return@launch
             }
 
-            // Get the audio file path
+            // Get the audio file path (사라졌으면 원본에서 다시 받아옴)
             val audioFilePath = playbackController.getAudioFilePath(sourceId)
+                ?: transcriptionRepository.restoreAudioFile(sourceId)
             Log.d(TAG, "Audio file path: $audioFilePath")
 
             if (audioFilePath != null) {
@@ -205,6 +206,9 @@ class PlayerViewModel @Inject constructor(
                 )
             } else {
                 Log.e(TAG, "Cannot set content: audioFilePath=$audioFilePath")
+                _uiState.update {
+                    it.copy(error = "오디오 파일을 불러올 수 없습니다. 로컬 파일이면 미디어 파일에서 다시 추가해 주세요.")
+                }
             }
         }
     }

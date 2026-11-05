@@ -25,6 +25,9 @@ class AudioCacheManager @Inject constructor(
         }
 
     private val downloadsDir: File
+        get() = File(context.filesDir, DOWNLOADS_DIR_NAME)
+
+    private val legacyDownloadsDir: File
         get() = File(context.cacheDir, DOWNLOADS_DIR_NAME)
 
     private val preprocessedDir: File
@@ -33,6 +36,7 @@ class AudioCacheManager @Inject constructor(
     suspend fun getCacheSize(): Long = withContext(Dispatchers.IO) {
         calculateDirSize(cacheDir) +
         calculateDirSize(downloadsDir) +
+        calculateDirSize(legacyDownloadsDir) +
         calculateDirSize(preprocessedDir)
     }
 
@@ -57,6 +61,7 @@ class AudioCacheManager @Inject constructor(
         // Clear all audio-related directories
         cacheDir.deleteRecursively()
         downloadsDir.deleteRecursively()
+        legacyDownloadsDir.deleteRecursively()
         preprocessedDir.deleteRecursively()
         // Recreate cache dir
         cacheDir.mkdirs()

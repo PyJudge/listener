@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -215,6 +216,49 @@ class PlayerViewModelTest {
             subtitle = "Test Subtitle",
             artworkUrl = null
         )
+    }
+
+    @Test
+    fun `loadContent restores missing audio file and sets content`() = runTest {
+        // 재부팅 후 OS가 캐시를 비워 오디오가 사라진 경우 원본에서 다시 받아와야 함
+        whenever(transcriptionRepository.getChunks("source1")).thenReturn(testChunks)
+        whenever(playbackController.getAudioFilePath("source1")).thenReturn(null)
+        whenever(transcriptionRepository.restoreAudioFile("source1")).thenReturn("/restored/audio.mp3")
+
+        viewModel = createViewModel()
+        viewModel.loadContent(
+            sourceId = "source1",
+            title = "Test Title",
+            subtitle = "Test Subtitle"
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(playbackController).setContent(
+            sourceId = "source1",
+            audioUri = "/restored/audio.mp3",
+            chunks = testChunks,
+            settings = LearningSettings(),
+            title = "Test Title",
+            subtitle = "Test Subtitle",
+            artworkUrl = null
+        )
+    }
+
+    @Test
+    fun `loadContent reports error when audio cannot be restored`() = runTest {
+        whenever(transcriptionRepository.getChunks("source1")).thenReturn(testChunks)
+        whenever(playbackController.getAudioFilePath("source1")).thenReturn(null)
+        whenever(transcriptionRepository.restoreAudioFile("source1")).thenReturn(null)
+
+        viewModel = createViewModel()
+        viewModel.loadContent(
+            sourceId = "source1",
+            title = "Test Title",
+            subtitle = "Test Subtitle"
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.error)
     }
 
     @Test

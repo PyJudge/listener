@@ -82,6 +82,14 @@ class TranscriptionRepositoryImpl @Inject constructor(
             val bytes = MessageDigest.getInstance("SHA-256").digest(sourceId.toByteArray())
             return bytes.take(16).joinToString("") { "%02x".format(it) }
         }
+
+        private const val AUDIO_DIR_NAME = "audio_downloads"
+
+        // 오디오는 OS가 임의로 비울 수 있는 cacheDir 대신 filesDir에 보관
+        fun audioDir(context: Context): File = File(context.filesDir, AUDIO_DIR_NAME)
+
+        // 이전 버전의 저장 위치 (마이그레이션용)
+        fun legacyAudioDir(context: Context): File = File(context.cacheDir, AUDIO_DIR_NAME)
     }
 
     // Application 레벨 스코프 - 화면 이동해도 유지됨
@@ -92,7 +100,7 @@ class TranscriptionRepositoryImpl @Inject constructor(
     override val transcriptionState: StateFlow<TranscriptionState> = _transcriptionState.asStateFlow()
 
     private val okHttpClient = OkHttpClient()
-    private val cacheDir: File get() = File(context.cacheDir, "audio_downloads")
+    private val audioDir: File get() = audioDir(context)
 
     override fun startTranscription(sourceId: String, language: String) {
         // 이미 동일 sourceId로 진행 중이면 무시
@@ -372,9 +380,9 @@ class TranscriptionRepositoryImpl @Inject constructor(
     private suspend fun downloadAudioFile(sourceId: String, url: String): File? = withContext(Dispatchers.IO) {
         try {
             Log.d(TAG, "downloadAudioFile: $url")
-            cacheDir.mkdirs()
+            audioDir.mkdirs()
             val fileName = "${safeFileName(sourceId)}.mp3"
-            val targetFile = File(cacheDir, fileName)
+            val targetFile = File(audioDir, fileName)
 
             // 캐시된 파일 재사용
             if (targetFile.exists() && targetFile.length() > 0) {
@@ -394,8 +402,10 @@ class TranscriptionRepositoryImpl @Inject constructor(
             val contentLength = response.body?.contentLength() ?: -1L
             var downloadedBytes = 0L
 
+            // 중단된 다운로드가 완성 파일로 남지 않도록 임시 파일에 쓴 뒤 이동
+            val partFile = File(audioDir, "$fileName.part")
             response.body?.byteStream()?.use { inputStream ->
-                targetFile.outputStream().use { outputStream ->
+                partFile.outputStream().use { outputStream ->
                     val buffer = ByteArray(8192)
                     var bytesRead: Int
                     while (inputStream.read(buffer).also { bytesRead = it } != -1) {
@@ -409,6 +419,10 @@ class TranscriptionRepositoryImpl @Inject constructor(
                 }
             }
 
+            if (!partFile.renameTo(targetFile)) {
+                partFile.delete()
+                return@withContext null
+            }
             Log.d(TAG, "Download complete: ${targetFile.length()} bytes")
             updateDownloadProgress(sourceId, 1f)
             targetFile
@@ -431,14 +445,19 @@ class TranscriptionRepositoryImpl @Inject constructor(
                 val inputStream = context.contentResolver.openInputStream(android.net.Uri.parse(uri))
                     ?: return null
 
-                cacheDir.mkdirs()
+                audioDir.mkdirs()
                 val fileName = "${safeFileName(sourceId)}.mp3"
-                val targetFile = File(cacheDir, fileName)
+                val targetFile = File(audioDir, fileName)
 
+                val partFile = File(audioDir, "$fileName.part")
                 inputStream.use { input ->
-                    targetFile.outputStream().use { output ->
+                    partFile.outputStream().use { output ->
                         input.copyTo(output)
                     }
+                }
+                if (!partFile.renameTo(targetFile)) {
+                    partFile.delete()
+                    return null
                 }
                 updateDownloadProgress(sourceId, 1f)
                 targetFile
@@ -447,14 +466,25 @@ class TranscriptionRepositoryImpl @Inject constructor(
                 File(uri)
             }
         } catch (e: Exception) {
+            Log.e(TAG, "Local file copy failed: ${e.message}", e)
             null
         }
+    }
+
+    override suspend fun restoreAudioFile(sourceId: String): String? = withContext(Dispatchers.IO) {
+        Log.d(TAG, "restoreAudioFile: $sourceId")
+        val audioFile = when (val audioSource = findAudioSource(sourceId)) {
+            is AudioSource.Remote -> downloadAudioFile(sourceId, audioSource.url)
+            is AudioSource.Local -> getLocalFile(sourceId, audioSource.uri)
+            null -> null
+        }
+        audioFile?.takeIf { it.exists() && it.length() > 0 }?.absolutePath
     }
 
     private fun cleanupCaches(sourceId: String) {
         try {
             val targetFileName = "${safeFileName(sourceId)}.mp3"
-            File(cacheDir, targetFileName).let {
+            File(audioDir, targetFileName).let {
                 if (it.exists()) it.delete()
             }
             ffmpegPreprocessUseCase.cleanupTempFiles()

@@ -120,6 +120,7 @@ fun FullScreenPlayerScreen(
     val playlistItems by viewModel.playlistItems.collectAsStateWithLifecycle()
     val currentPlaylistItemIndex by viewModel.currentPlaylistItemIndex.collectAsStateWithLifecycle()
     val navigationEvent by viewModel.navigationEvent.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val appSettings by viewModel.appSettings.collectAsStateWithLifecycle(initialValue = com.listener.data.repository.AppSettings())
 
     // BUG-C3 Fix: Context for Toast
@@ -167,6 +168,13 @@ fun FullScreenPlayerScreen(
     LaunchedEffect(playbackState.error) {
         playbackState.error?.let { error ->
             Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let { error ->
+            Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+            viewModel.clearError()
         }
     }
 

@@ -29,11 +29,16 @@ class PlaybackControllerTest {
 
     private lateinit var context: Context
     private lateinit var playbackController: PlaybackController
+    private lateinit var cacheRoot: File
+    private lateinit var filesRoot: File
 
     @Before
     fun setup() {
         context = mock()
-        whenever(context.cacheDir).thenReturn(tempFolder.root)
+        cacheRoot = tempFolder.newFolder("cache")
+        filesRoot = tempFolder.newFolder("files")
+        whenever(context.cacheDir).thenReturn(cacheRoot)
+        whenever(context.filesDir).thenReturn(filesRoot)
         playbackController = PlaybackController(context)
     }
 
@@ -121,7 +126,7 @@ class PlaybackControllerTest {
     @Test
     fun `getAudioFilePath returns path when file exists`() {
         // Create the audio_downloads directory and a test file
-        val audioDownloadsDir = File(tempFolder.root, "audio_downloads")
+        val audioDownloadsDir = File(filesRoot, "audio_downloads")
         audioDownloadsDir.mkdirs()
 
         val sourceId = "test_source"
@@ -136,7 +141,7 @@ class PlaybackControllerTest {
     @Test
     fun `hasAudioFile returns true when file exists`() {
         // Create the audio_downloads directory and a test file
-        val audioDownloadsDir = File(tempFolder.root, "audio_downloads")
+        val audioDownloadsDir = File(filesRoot, "audio_downloads")
         audioDownloadsDir.mkdirs()
 
         val sourceId = "test_source"
@@ -145,6 +150,24 @@ class PlaybackControllerTest {
         audioFile.createNewFile()
 
         assertTrue(playbackController.hasAudioFile(sourceId))
+    }
+
+    @Test
+    fun `getAudioFilePath migrates legacy file from cacheDir to filesDir`() {
+        // 이전 버전은 cacheDir에 저장 → OS 캐시 정리로 사라질 수 있으므로 filesDir로 옮겨야 함
+        val legacyDir = File(cacheRoot, "audio_downloads")
+        legacyDir.mkdirs()
+
+        val sourceId = "legacy_source"
+        val fileName = "${TranscriptionRepositoryImpl.safeFileName(sourceId)}.mp3"
+        File(legacyDir, fileName).writeText("audio")
+
+        val result = playbackController.getAudioFilePath(sourceId)
+
+        val expected = File(File(filesRoot, "audio_downloads"), fileName)
+        assertEquals(expected.absolutePath, result)
+        assertTrue(expected.exists())
+        assertFalse(File(legacyDir, fileName).exists())
     }
 
     // setContent Tests

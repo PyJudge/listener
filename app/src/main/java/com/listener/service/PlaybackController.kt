@@ -198,10 +198,15 @@ class PlaybackController @Inject constructor(
      * Get the cached audio file path for a sourceId.
      */
     fun getAudioFilePath(sourceId: String): String? {
-        val cacheDir = File(context.cacheDir, "audio_downloads")
         val fileName = "${TranscriptionRepositoryImpl.safeFileName(sourceId)}.mp3"
-        val file = File(cacheDir, fileName)
-        return if (file.exists()) file.absolutePath else null
+        val file = File(TranscriptionRepositoryImpl.audioDir(context), fileName)
+        if (file.exists()) return file.absolutePath
+
+        // 이전 버전은 cacheDir에 저장 → 남아 있으면 filesDir로 옮김
+        val legacyFile = File(TranscriptionRepositoryImpl.legacyAudioDir(context), fileName)
+        if (!legacyFile.exists()) return null
+        file.parentFile?.mkdirs()
+        return if (legacyFile.renameTo(file)) file.absolutePath else legacyFile.absolutePath
     }
 
     /**

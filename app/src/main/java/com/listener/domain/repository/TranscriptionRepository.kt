@@ -36,6 +36,9 @@ interface TranscriptionRepository {
 
     suspend fun hasTranscription(sourceId: String, language: String): Boolean
     suspend fun getTranscription(sourceId: String): WhisperResult?
+
+    // 오디오 파일이 사라진 경우(캐시 정리 등) 원본에서 다시 받아옴. 실패 시 null
+    suspend fun restoreAudioFile(sourceId: String): String?
     suspend fun saveTranscription(sourceId: String, language: String, result: WhisperResult)
 
     suspend fun getChunks(sourceId: String): List<Chunk>

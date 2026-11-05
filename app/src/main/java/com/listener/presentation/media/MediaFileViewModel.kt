@@ -1,6 +1,7 @@
 package com.listener.presentation.media
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
@@ -51,6 +52,12 @@ class MediaFileViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
+                // 재부팅 후에도 파일을 다시 읽을 수 있도록 영구 읽기 권한 확보
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
                 val entity = withContext(Dispatchers.IO) {
                     val displayName = getFileName(uri)
                     val hash = computeFileHash(uri)
