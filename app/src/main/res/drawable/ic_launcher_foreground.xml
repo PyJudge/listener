@@ -1,20 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 파형 + 원형 반복 화살표 (청크 반복 듣기) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:scaleX="0.5"
-        android:scaleY="0.5"
-        android:pivotX="54"
-        android:pivotY="54">
+    <group
+        android:translateX="54"
+        android:translateY="54"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
         <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M54,30 L54,78 M30,54 L54,30 L78,54"
-            android:strokeWidth="8"
-            android:strokeColor="#FFFFFF"/>
+            android:pathData="M-19,32.9 A38,38 0 1,1 19,32.9"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
         <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M54,40 C40,40 32,50 32,60 C32,74 44,82 54,82 C64,82 76,74 76,60 C76,50 68,40 54,40 M54,50 C60,50 64,55 64,60 C64,68 58,72 54,72 C50,72 44,68 44,60 C44,55 48,50 54,50" />
+            android:pathData="M27.5,37.5 L14.5,35.5 L20,23.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M-16,-3 V3 M-8,-11 V11 M0,-16 V16 M8,-9 V9 M16,-4 V4"
+            android:strokeColor="#B388FF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round" />
     </group>
 </vector>

@@ -1,13 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- API 26 미만용: 원형 배경 + 파형/반복 화살표 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
     <path
-        android:fillColor="#3DDC84"
-        android:pathData="M0,0h48v48h-48z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M24,12 C16,12 12,18 12,24 C12,32 18,38 24,38 C30,38 36,32 36,24 C36,18 32,12 24,12 M24,18 C28,18 30,21 30,24 C30,29 27,32 24,32 C21,32 18,29 18,24 C18,21 20,18 24,18" />
+        android:fillColor="#6200EA"
+        android:pathData="M24,2 A22,22 0 1,1 24,46 A22,22 0 1,1 24,2 Z" />
+    <group
+        android:translateX="24"
+        android:translateY="24"
+        android:scaleX="0.38"
+        android:scaleY="0.38">
+        <path
+            android:pathData="M-19,32.9 A38,38 0 1,1 19,32.9"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M27.5,37.5 L14.5,35.5 L20,23.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M-16,-3 V3 M-8,-11 V11 M0,-16 V16 M8,-9 V9 M16,-4 V4"
+            android:strokeColor="#B388FF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round" />
+    </group>
 </vector>
