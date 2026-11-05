@@ -1,7 +1,7 @@
 package com.listener.presentation.player
 
 import com.listener.presentation.components.Artwork
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -195,18 +195,17 @@ fun FullScreenPlayerScreen(
 
     // 아트워크 색을 깐 바탕. 위쪽을 아래로 끌어내리면 닫힌다.
     val tone = artworkTone(playbackState.artworkUrl, darkAmount = 0.32f, lightAmount = 0.2f)
-    val scope = rememberCoroutineScope()
-    val dragOffset = remember { Animatable(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
     val dismissThreshold = with(LocalDensity.current) { 140.dp.toPx() }
     val dismissDrag = rememberDraggableState { delta ->
-        scope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+        dragOffset = (dragOffset + delta).coerceAtLeast(0f)
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
-            .clip(RoundedCornerShape(if (dragOffset.value > 0f) 28.dp else 0.dp))
+            .offset { IntOffset(0, dragOffset.roundToInt()) }
+            .clip(RoundedCornerShape(if (dragOffset > 0f) 28.dp else 0.dp))
             .background(tone)
     ) {
         Column(
@@ -222,10 +221,10 @@ fun FullScreenPlayerScreen(
                         state = dismissDrag,
                         orientation = Orientation.Vertical,
                         onDragStopped = { velocity ->
-                            if (dragOffset.value > dismissThreshold || velocity > 2200f) {
+                            if (dragOffset > dismissThreshold || velocity > 2200f) {
                                 onNavigateBack()
                             } else {
-                                dragOffset.animateTo(0f, tween(240, easing = ListenerEase))
+                                animate(dragOffset, 0f, animationSpec = tween(240, easing = ListenerEase)) { v, _ -> dragOffset = v }
                             }
                         }
                     )

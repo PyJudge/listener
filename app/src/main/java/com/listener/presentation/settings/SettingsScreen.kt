@@ -1,8 +1,10 @@
 package com.listener.presentation.settings
 
+import com.listener.presentation.components.StatusBarScrim
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,171 +73,174 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = uiState.settings
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 48.dp)
-    ) {
-        item { ScreenTitle(title = "설정") }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(bottom = 48.dp)
+        ) {
+            item { ScreenTitle(title = "설정") }
 
-        // 학습
-        item {
-            Group(title = "학습") {
-                SliderRow(
-                    title = "반복 횟수",
-                    value = settings.defaultRepeatCount.toFloat(),
-                    valueRange = 1f..5f,
-                    steps = 3,
-                    valueLabel = "${settings.defaultRepeatCount}회",
-                    onValueChange = { viewModel.setRepeatCount(it.roundToInt()) }
-                )
-                GroupDivider()
-                SliderRow(
-                    title = "공백 비율",
-                    value = settings.defaultGapRatio,
-                    valueRange = 0.2f..1.0f,
-                    steps = 7,
-                    valueLabel = "${(settings.defaultGapRatio * 100).roundToInt()}%",
-                    onValueChange = { viewModel.setGapRatio(it) }
-                )
-                GroupDivider()
-                SwitchRow(
-                    title = "자동 녹음",
-                    subtitle = "공백 동안 내 목소리를 녹음합니다",
-                    checked = settings.autoRecordingEnabled,
-                    onCheckedChange = { viewModel.setAutoRecording(it) }
-                )
-                GroupDivider()
-                SliderRow(
-                    title = "청크 글자 크기",
-                    value = settings.chunkFontSize.toFloat(),
-                    valueRange = 12f..24f,
-                    steps = 11,
-                    valueLabel = "${settings.chunkFontSize}",
-                    onValueChange = { viewModel.setChunkFontSize(it.roundToInt()) }
-                ) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "The quick brown fox jumps over the lazy dog.",
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = settings.chunkFontSize.sp,
-                            lineHeight = (settings.chunkFontSize * 1.4f).sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+            // 학습
+            item {
+                Group(title = "학습") {
+                    SliderRow(
+                        title = "반복 횟수",
+                        value = settings.defaultRepeatCount.toFloat(),
+                        valueRange = 1f..5f,
+                        steps = 3,
+                        valueLabel = "${settings.defaultRepeatCount}회",
+                        onValueChange = { viewModel.setRepeatCount(it.roundToInt()) }
                     )
-                }
-            }
-        }
-
-        // 전사
-        item {
-            Group(title = "전사") {
-                ValueRow(
-                    title = "언어",
-                    value = getLanguageName(settings.transcriptionLanguage),
-                    onClick = { viewModel.showLanguageDialog() }
-                )
-                GroupDivider()
-                ValueRow(
-                    title = "전사 서비스",
-                    value = if (settings.transcriptionProvider == "groq") "Groq" else "OpenAI",
-                    onClick = { viewModel.showProviderDialog() }
-                )
-                GroupDivider()
-                ValueRow(
-                    title = "Groq API 키",
-                    value = if (settings.groqApiKey.isNotEmpty()) "설정됨" else "미설정",
-                    onClick = { viewModel.showGroqApiKeyDialog() }
-                )
-                GroupDivider()
-                ValueRow(
-                    title = "OpenAI API 키",
-                    value = if (settings.openAiApiKey.isNotEmpty()) "설정됨" else "미설정",
-                    onClick = { viewModel.showApiKeyDialog() }
-                )
-            }
-        }
-
-        // 고급
-        item {
-            Group(title = "고급", footer = "앱을 다시 시작하면 적용됩니다.") {
-                SliderRow(
-                    title = "최소 청크 길이",
-                    value = settings.minChunkMs / 1000f,
-                    valueRange = 0.5f..5.0f,
-                    steps = 44,
-                    valueLabel = "%.1f초".format(settings.minChunkMs / 1000.0),
-                    onValueChange = { viewModel.setMinChunkDuration(it) }
-                )
-                GroupDivider()
-                SwitchRow(
-                    title = "문장 단위로만 나누기",
-                    subtitle = if (settings.sentenceOnly) "마침표·물음표·느낌표에서 나눕니다" else "쉼표에서도 나눕니다",
-                    checked = settings.sentenceOnly,
-                    onCheckedChange = { viewModel.setSentenceOnly(it) }
-                )
-                GroupDivider()
-                SwitchRow(
-                    title = "긴 청크 나누기",
-                    subtitle = "마침표 없이 긴 청크를 쉬는 지점에서 나눕니다",
-                    checked = settings.splitLongChunks,
-                    onCheckedChange = { viewModel.setSplitLongChunks(it) }
-                )
-                if (settings.splitLongChunks) {
                     GroupDivider()
                     SliderRow(
-                        title = "최대 청크 길이",
-                        value = settings.maxChunkMs / 1000f,
-                        valueRange = 10f..30f,
-                        steps = 19,
-                        valueLabel = "${settings.maxChunkMs / 1000}초",
-                        onValueChange = { viewModel.setMaxChunkDuration(it) }
+                        title = "공백 비율",
+                        value = settings.defaultGapRatio,
+                        valueRange = 0.2f..1.0f,
+                        steps = 7,
+                        valueLabel = "${(settings.defaultGapRatio * 100).roundToInt()}%",
+                        onValueChange = { viewModel.setGapRatio(it) }
                     )
-                }
-                GroupDivider()
-                SwitchRow(
-                    title = "전처리 건너뛰기",
-                    subtitle = "작거나 이미 최적화된 파일은 바로 전사합니다",
-                    checked = settings.skipPreprocessingForSmallFiles,
-                    onCheckedChange = { viewModel.setSkipPreprocessing(it) }
-                )
-            }
-        }
-
-        // 저장 공간
-        item {
-            Group(title = "저장 공간") {
-                StorageRow(
-                    currentSize = uiState.audioCacheSize,
-                    maxSize = AudioCacheManager.MAX_CACHE_SIZE_BYTES
-                )
-                GroupDivider()
-                GroupRow(
-                    title = "캐시 비우기",
-                    titleColor = MaterialTheme.colorScheme.error,
-                    onClick = { viewModel.showClearCacheDialog() }
-                )
-            }
-        }
-
-        // 정보
-        item {
-            Group(title = "정보") {
-                GroupRow(
-                    title = "버전",
-                    trailing = {
+                    GroupDivider()
+                    SwitchRow(
+                        title = "자동 녹음",
+                        subtitle = "공백 동안 내 목소리를 녹음합니다",
+                        checked = settings.autoRecordingEnabled,
+                        onCheckedChange = { viewModel.setAutoRecording(it) }
+                    )
+                    GroupDivider()
+                    SliderRow(
+                        title = "청크 글자 크기",
+                        value = settings.chunkFontSize.toFloat(),
+                        valueRange = 12f..24f,
+                        steps = 11,
+                        valueLabel = "${settings.chunkFontSize}",
+                        onValueChange = { viewModel.setChunkFontSize(it.roundToInt()) }
+                    ) {
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "1.0.0",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "The quick brown fox jumps over the lazy dog.",
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = settings.chunkFontSize.sp,
+                                lineHeight = (settings.chunkFontSize * 1.4f).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                )
+                }
+            }
+
+            // 전사
+            item {
+                Group(title = "전사") {
+                    ValueRow(
+                        title = "언어",
+                        value = getLanguageName(settings.transcriptionLanguage),
+                        onClick = { viewModel.showLanguageDialog() }
+                    )
+                    GroupDivider()
+                    ValueRow(
+                        title = "전사 서비스",
+                        value = if (settings.transcriptionProvider == "groq") "Groq" else "OpenAI",
+                        onClick = { viewModel.showProviderDialog() }
+                    )
+                    GroupDivider()
+                    ValueRow(
+                        title = "Groq API 키",
+                        value = if (settings.groqApiKey.isNotEmpty()) "설정됨" else "미설정",
+                        onClick = { viewModel.showGroqApiKeyDialog() }
+                    )
+                    GroupDivider()
+                    ValueRow(
+                        title = "OpenAI API 키",
+                        value = if (settings.openAiApiKey.isNotEmpty()) "설정됨" else "미설정",
+                        onClick = { viewModel.showApiKeyDialog() }
+                    )
+                }
+            }
+
+            // 고급
+            item {
+                Group(title = "고급", footer = "앱을 다시 시작하면 적용됩니다.") {
+                    SliderRow(
+                        title = "최소 청크 길이",
+                        value = settings.minChunkMs / 1000f,
+                        valueRange = 0.5f..5.0f,
+                        steps = 44,
+                        valueLabel = "%.1f초".format(settings.minChunkMs / 1000.0),
+                        onValueChange = { viewModel.setMinChunkDuration(it) }
+                    )
+                    GroupDivider()
+                    SwitchRow(
+                        title = "문장 단위로만 나누기",
+                        subtitle = if (settings.sentenceOnly) "마침표·물음표·느낌표에서 나눕니다" else "쉼표에서도 나눕니다",
+                        checked = settings.sentenceOnly,
+                        onCheckedChange = { viewModel.setSentenceOnly(it) }
+                    )
+                    GroupDivider()
+                    SwitchRow(
+                        title = "긴 청크 나누기",
+                        subtitle = "마침표 없이 긴 청크를 쉬는 지점에서 나눕니다",
+                        checked = settings.splitLongChunks,
+                        onCheckedChange = { viewModel.setSplitLongChunks(it) }
+                    )
+                    if (settings.splitLongChunks) {
+                        GroupDivider()
+                        SliderRow(
+                            title = "최대 청크 길이",
+                            value = settings.maxChunkMs / 1000f,
+                            valueRange = 10f..30f,
+                            steps = 19,
+                            valueLabel = "${settings.maxChunkMs / 1000}초",
+                            onValueChange = { viewModel.setMaxChunkDuration(it) }
+                        )
+                    }
+                    GroupDivider()
+                    SwitchRow(
+                        title = "전처리 건너뛰기",
+                        subtitle = "작거나 이미 최적화된 파일은 바로 전사합니다",
+                        checked = settings.skipPreprocessingForSmallFiles,
+                        onCheckedChange = { viewModel.setSkipPreprocessing(it) }
+                    )
+                }
+            }
+
+            // 저장 공간
+            item {
+                Group(title = "저장 공간") {
+                    StorageRow(
+                        currentSize = uiState.audioCacheSize,
+                        maxSize = AudioCacheManager.MAX_CACHE_SIZE_BYTES
+                    )
+                    GroupDivider()
+                    GroupRow(
+                        title = "캐시 비우기",
+                        titleColor = MaterialTheme.colorScheme.error,
+                        onClick = { viewModel.showClearCacheDialog() }
+                    )
+                }
+            }
+
+            // 정보
+            item {
+                Group(title = "정보") {
+                    GroupRow(
+                        title = "버전",
+                        trailing = {
+                            Text(
+                                text = "1.0.0",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    )
+                }
             }
         }
+        StatusBarScrim()
     }
 
     // Dialogs
@@ -442,12 +447,13 @@ private fun StepSlider(
             }
             .pointerInput(valueRange, steps) {
                 var lastSnapped = Float.NaN
-                detectDragGestures(
+                // 가로 드래그만 받아서 목록의 세로 스크롤을 막지 않는다
+                detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         lastSnapped = snap(offset.x)
                         currentOnValueChange(lastSnapped)
                     },
-                    onDrag = { change, _ ->
+                    onHorizontalDrag = { change, _ ->
                         val snapped = snap(change.position.x)
                         if (snapped != lastSnapped) {
                             lastSnapped = snapped

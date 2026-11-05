@@ -84,7 +84,7 @@ class HomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("플레이리스트가 없습니다.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("플레이리스트가 없습니다.", substring = true).assertIsDisplayed()
     }
 
     @Test

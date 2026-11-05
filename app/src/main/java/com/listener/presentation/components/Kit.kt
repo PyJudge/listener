@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -107,6 +109,17 @@ fun SubScreenBar(
         }
         actions()
     }
+}
+
+/** 목록이 상태바 아래로 비쳐 보이지 않게 덮는 띠. 스크롤되는 화면의 맨 위에 겹쳐 둔다. */
+@Composable
+fun StatusBarScrim(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.background) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)
+            .background(color)
+    )
 }
 
 /** 섹션 제목 + 선택적 "전체 보기" 같은 글자 동작. */

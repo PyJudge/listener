@@ -1,6 +1,10 @@
 package com.listener.presentation.player
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,8 +62,15 @@ fun MiniPlayer(
     val interactionSource = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val dragX = remember { Animatable(0f) }
-    val dragY = remember { Animatable(0f) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val currentOnExpand by rememberUpdatedState(onExpand)
+    val currentOnNext by rememberUpdatedState(onNext)
+    val currentOnPrevious by rememberUpdatedState(onPrevious)
+    suspend fun settle() = coroutineScope {
+        launch { animate(dragX, 0f, animationSpec = tween(240, easing = ListenerEase)) { v, _ -> dragX = v } }
+        launch { animate(dragY, 0f, animationSpec = tween(240, easing = ListenerEase)) { v, _ -> dragY = v } }
+    }
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
 
     // 바 위에 떠 있는 둥근 패널: 아트워크, 제목, 청크 카운터, 라임 재생 버튼, 하단 진행선
@@ -72,37 +84,37 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    translationX = dragX.value
-                    translationY = dragY.value
-                    alpha = 1f - (kotlin.math.abs(dragX.value) / (size.width * 1.5f)).coerceIn(0f, 0.5f)
+                    translationX = dragX
+                    translationY = dragY
+                    alpha = 1f - (kotlin.math.abs(dragX) / (size.width * 1.5f)).coerceIn(0f, 0.5f)
                 }
                 .pointerInput(Unit) {
-                    // 위로 밀면 펼치기, 옆으로 밀면 이전/다음 청크
+                    // 위로 밀면 펼치기, 옆으로 밀면 이전/다음 청크. 첫 움직임으로 축을 정하고 끝까지 유지한다.
+                    var horizontal: Boolean? = null
                     detectDragGestures(
+                        onDragStart = { horizontal = null },
                         onDragEnd = {
-                            val dx = dragX.value
-                            val dy = dragY.value
                             when {
-                                dy < -swipeThreshold -> onExpand()
-                                dx < -swipeThreshold -> { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onNext() }
-                                dx > swipeThreshold -> { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPrevious() }
+                                horizontal == false && dragY < -swipeThreshold -> currentOnExpand()
+                                horizontal == true && dragX < -swipeThreshold -> {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnNext()
+                                }
+                                horizontal == true && dragX > swipeThreshold -> {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnPrevious()
+                                }
                             }
-                            scope.launch { dragX.animateTo(0f, tween(240, easing = ListenerEase)) }
-                            scope.launch { dragY.animateTo(0f, tween(240, easing = ListenerEase)) }
+                            scope.launch { settle() }
                         },
-                        onDragCancel = {
-                            scope.launch { dragX.animateTo(0f) }
-                            scope.launch { dragY.animateTo(0f) }
-                        },
+                        onDragCancel = { scope.launch { settle() } },
                         onDrag = { change, amount ->
                             change.consume()
-                            scope.launch {
-                                // 한 방향만 따라간다 (가로 또는 위로)
-                                if (kotlin.math.abs(dragX.value) >= kotlin.math.abs(dragY.value)) {
-                                    dragX.snapTo(dragX.value + amount.x * 0.6f)
-                                } else {
-                                    dragY.snapTo((dragY.value + amount.y * 0.5f).coerceAtMost(0f))
-                                }
+                            if (horizontal == null) horizontal = kotlin.math.abs(amount.x) > kotlin.math.abs(amount.y)
+                            if (horizontal == true) {
+                                dragX += amount.x * 0.6f
+                            } else {
+                                dragY = (dragY + amount.y * 0.5f).coerceAtMost(0f)
                             }
                         }
                     )
