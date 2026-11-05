@@ -50,7 +50,8 @@ data class PlaylistDetailItem(
     val durationMs: Long?,
     val progress: Float,
     val isCompleted: Boolean,
-    val isCurrent: Boolean
+    val isCurrent: Boolean,
+    val thumbnailUrl: String? = null
 )
 
 @HiltViewModel
@@ -83,7 +84,7 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val playlist = playlistDao.getPlaylist(playlistId)
             if (playlist == null) {
-                _uiState.value = PlaylistDetailUiState.Error("Playlist not found")
+                _uiState.value = PlaylistDetailUiState.Error("플레이리스트를 찾을 수 없어요")
                 return@launch
             }
 
@@ -115,6 +116,7 @@ class PlaylistDetailViewModel @Inject constructor(
                     if (isCurrent) foundCurrent = true
 
                     val (title, subtitle, durationMs) = getItemDetails(item, learning)
+                    val thumbnailUrl = learning?.thumbnailUrl ?: getArtworkUrl(item)
                     totalDurationMs += durationMs ?: 0L
 
                     detailItems.add(
@@ -125,7 +127,8 @@ class PlaylistDetailViewModel @Inject constructor(
                             durationMs = durationMs,
                             progress = itemProgress,
                             isCompleted = isCompleted,
-                            isCurrent = isCurrent
+                            isCurrent = isCurrent,
+                            thumbnailUrl = thumbnailUrl
                         )
                     )
                 }
@@ -147,6 +150,12 @@ class PlaylistDetailViewModel @Inject constructor(
         }
     }
 
+    private suspend fun getArtworkUrl(item: PlaylistItemEntity): String? {
+        if (item.sourceType != "PODCAST_EPISODE") return null
+        val episode = podcastDao.getEpisode(item.sourceId) ?: return null
+        return podcastDao.getSubscription(episode.feedUrl)?.artworkUrl
+    }
+
     private suspend fun getItemDetails(
         item: PlaylistItemEntity,
         learning: com.listener.data.local.db.entity.RecentLearningEntity?
@@ -164,22 +173,22 @@ class PlaylistDetailViewModel @Inject constructor(
                     val podcast = podcastDao.getSubscription(episode.feedUrl)
                     Triple(
                         episode.title,
-                        podcast?.title ?: "Unknown Podcast",
+                        podcast?.title ?: "알 수 없는 팟캐스트",
                         episode.durationMs
                     )
                 } else {
-                    Triple("Unknown Episode", "Unknown", null)
+                    Triple("알 수 없는 에피소드", "알 수 없음", null)
                 }
             }
             "LOCAL_FILE" -> {
                 val file = localFileDao.getFile(item.sourceId)
                 if (file != null) {
-                    Triple(file.displayName, "Local File", file.durationMs)
+                    Triple(file.displayName, "로컬 파일", file.durationMs)
                 } else {
-                    Triple("Unknown File", "Local File", null)
+                    Triple("알 수 없는 파일", "로컬 파일", null)
                 }
             }
-            else -> Triple("Unknown", "Unknown", null)
+            else -> Triple("알 수 없음", "알 수 없음", null)
         }
     }
 
@@ -306,7 +315,7 @@ class PlaylistDetailViewModel @Inject constructor(
                         sourceId = sourceId,
                         sourceType = "PODCAST_EPISODE",
                         title = episode.title,
-                        subtitle = podcast?.title ?: "Unknown Podcast",
+                        subtitle = podcast?.title ?: "알 수 없는 팟캐스트",
                         durationMs = episode.durationMs,
                         isAlreadyAdded = isAlreadyAdded
                     )
@@ -322,7 +331,7 @@ class PlaylistDetailViewModel @Inject constructor(
                         sourceId = sourceId,
                         sourceType = "LOCAL_FILE",
                         title = localFile.displayName,
-                        subtitle = "Local File",
+                        subtitle = "로컬 파일",
                         durationMs = localFile.durationMs,
                         isAlreadyAdded = isAlreadyAdded
                     )

@@ -63,7 +63,7 @@ class FolderDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val folder = folderDao.getFolder(folderId)
             if (folder == null) {
-                _uiState.value = FolderDetailUiState.Error("Folder not found")
+                _uiState.value = FolderDetailUiState.Error("폴더를 찾을 수 없어요")
                 return@launch
             }
 
@@ -149,23 +149,23 @@ class FolderDetailViewModel @Inject constructor(
                     val podcast = podcastDao.getSubscription(episode.feedUrl)
                     ItemDetails(
                         episode.title,
-                        podcast?.title ?: "Unknown Podcast",
+                        podcast?.title ?: "알 수 없는 팟캐스트",
                         podcast?.artworkUrl,
                         episode.durationMs
                     )
                 } else {
-                    ItemDetails("Unknown Episode", "Unknown", null, null)
+                    ItemDetails("알 수 없는 에피소드", "알 수 없음", null, null)
                 }
             }
             "LOCAL_FILE" -> {
                 val file = localFileDao.getFile(item.sourceId)
                 if (file != null) {
-                    ItemDetails(file.displayName, "Local File", null, file.durationMs)
+                    ItemDetails(file.displayName, "로컬 파일", null, file.durationMs)
                 } else {
-                    ItemDetails("Unknown File", "Local File", null, null)
+                    ItemDetails("알 수 없는 파일", "로컬 파일", null, null)
                 }
             }
-            else -> ItemDetails("Unknown", "Unknown", null, null)
+            else -> ItemDetails("알 수 없음", "알 수 없음", null, null)
         }
     }
 

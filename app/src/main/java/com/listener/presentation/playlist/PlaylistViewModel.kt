@@ -65,7 +65,9 @@ data class PlaylistWithProgress(
     val playlist: PlaylistEntity,
     val itemCount: Int,
     val totalDurationMs: Long,
-    val progress: Float
+    val progress: Float,
+    /** 앞쪽 항목들의 아트워크 (중복 없이 최대 4개). 목록의 모자이크 타일에만 쓴다. */
+    val artworkUrls: List<String> = emptyList()
 )
 
 @HiltViewModel
@@ -124,7 +126,8 @@ class PlaylistViewModel @Inject constructor(
                         playlist = playlist,
                         itemCount = items.size,
                         totalDurationMs = totalDuration,
-                        progress = progress
+                        progress = progress,
+                        artworkUrls = artworkUrlsFor(items.map { it.sourceId })
                     )
                 }
 
@@ -139,6 +142,16 @@ class PlaylistViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun artworkUrlsFor(sourceIds: List<String>): List<String> {
+        val urls = LinkedHashSet<String>()
+        for (sourceId in sourceIds.take(12)) {
+            if (urls.size >= 4) break
+            val episode = podcastDao.getEpisode(sourceId) ?: continue
+            podcastDao.getSubscription(episode.feedUrl)?.artworkUrl?.let { urls.add(it) }
+        }
+        return urls.toList()
     }
 
     private suspend fun getTranscribedContentItem(sourceId: String, createdAt: Long): TranscribedContentItem? {

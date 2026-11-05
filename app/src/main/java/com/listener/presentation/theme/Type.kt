@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -29,12 +30,20 @@ val TextFontFamily = FontFamily(
 
 val ListenerFontFamily = TextFontFamily
 
+// 한글이 어절 중간에서 끊기지 않게 (Android 13+에서 적용, 그 아래는 무시됨)
+private val KoreanLineBreak = LineBreak(
+    strategy = LineBreak.Strategy.HighQuality,
+    strictness = LineBreak.Strictness.Normal,
+    wordBreak = LineBreak.WordBreak.Phrase
+)
+
 // 숫자는 항상 고정폭 (카운터, 시간, 진행률이 흔들리지 않게)
 private const val TABULAR = "tnum"
 
 // 제목은 좁은 자간, 본문 텍스트는 16sp 이상·행간 1.5
 val ListenerTypography = Typography(
     displayLarge = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 56.sp,
@@ -42,6 +51,7 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.045).em
     ),
     displayMedium = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 44.sp,
@@ -49,6 +59,7 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.04).em
     ),
     displaySmall = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 36.sp,
@@ -56,6 +67,7 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.035).em
     ),
     headlineLarge = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 34.sp,
@@ -63,6 +75,7 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.035).em
     ),
     headlineMedium = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 30.sp,
@@ -70,6 +83,7 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.035).em
     ),
     headlineSmall = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
@@ -77,6 +91,7 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.03).em
     ),
     titleLarge = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
@@ -84,6 +99,7 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.025).em
     ),
     titleMedium = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
@@ -91,24 +107,28 @@ val ListenerTypography = Typography(
         letterSpacing = (-0.005).em
     ),
     titleSmall = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodyLarge = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
     bodyMedium = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 21.sp
     ),
     bodySmall = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
@@ -116,12 +136,14 @@ val ListenerTypography = Typography(
         fontFeatureSettings = TABULAR
     ),
     labelLarge = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp
     ),
     labelMedium = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
@@ -129,6 +151,7 @@ val ListenerTypography = Typography(
         fontFeatureSettings = TABULAR
     ),
     labelSmall = TextStyle(
+        lineBreak = KoreanLineBreak,
         fontFamily = TextFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
