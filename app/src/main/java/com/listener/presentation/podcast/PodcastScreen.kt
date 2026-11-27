@@ -102,7 +102,7 @@ fun PodcastScreen(
                     EmptyState(
                         icon = AppIcons.Podcasts,
                         title = "구독한 팟캐스트 없음",
-                        description = "좋아하는 팟캐스트를 검색하고 구독해 학습을 시작해 보십시오",
+                        description = "구독하면 새 에피소드가 홈에 올라옵니다",
                         actionLabel = "팟캐스트 검색",
                         onAction = onNavigateToSearch
                     )
@@ -225,7 +225,7 @@ fun PodcastScreen(
         AlertDialog(
             onDismissRequest = { showUnsubscribeDialog = null },
             title = { Text("구독 취소") },
-            text = { Text("'${podcast.title}' 구독을 취소하시겠습니까?") },
+            text = { Text("'${podcast.title}' 구독을 취소하시겠습니까?\n플레이리스트와 폴더에 넣어 둔 에피소드도 빠집니다.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.unsubscribe(podcast.feedUrl)

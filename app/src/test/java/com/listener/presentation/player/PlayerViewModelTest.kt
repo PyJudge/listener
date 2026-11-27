@@ -115,11 +115,19 @@ class PlayerViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         transcriptionRepository = mock()
+        whenever(transcriptionRepository.observeChunks(org.mockito.kotlin.any())).thenReturn(kotlinx.coroutines.flow.emptyFlow())
         playlistDao = mock()
         podcastDao = mock()
         localFileDao = mock()
         recentLearningDao = mock()
         playbackController = mock()
+        kotlinx.coroutines.runBlocking {
+            whenever(playbackController.setContent(
+                org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+                org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+                org.mockito.kotlin.anyOrNull(), org.mockito.kotlin.any(), org.mockito.kotlin.any()
+            )).thenReturn(true)
+        }
         settingsRepository = mock()
 
         whenever(playbackController.playbackState).thenReturn(mockPlaybackState)
@@ -274,7 +282,7 @@ class PlayerViewModelTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        verify(playbackController, never()).setContent(any(), any(), any(), any(), any(), any(), any())
+        verify(playbackController, never()).setContent(any(), any(), any(), any(), any(), any(), any(), any(), any())
     }
 
     @Test
@@ -290,7 +298,7 @@ class PlayerViewModelTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        verify(playbackController, never()).setContent(any(), any(), any(), any(), any(), any(), any())
+        verify(playbackController, never()).setContent(any(), any(), any(), any(), any(), any(), any(), any(), any())
     }
 
     // Load By SourceId Tests
@@ -313,7 +321,8 @@ class PlayerViewModelTest {
             settings = LearningSettings(),
             title = "Recent Episode",
             subtitle = "Test Podcast",
-            artworkUrl = null
+            artworkUrl = null,
+            startChunkIndex = 5
         )
     }
 

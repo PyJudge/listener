@@ -11,6 +11,7 @@ import com.listener.domain.model.LearningSettings
 import com.listener.domain.model.LearningState
 import com.listener.domain.model.PlaybackState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,7 @@ class PlaybackController @Inject constructor(
     private var playbackService: PlaybackService? = null
     private var isBound = false
     private val mainScope = MainScope()
+    private var stateCollectJob: Job? = null
 
     private val _playbackState = MutableStateFlow(PlaybackState())
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
@@ -55,8 +57,9 @@ class PlaybackController @Inject constructor(
             _isServiceConnected.value = true
 
             // Subscribe to service's playback state
+            stateCollectJob?.cancel()
             playbackService?.let { service ->
-                mainScope.launch {
+                stateCollectJob = mainScope.launch {
                     service.playbackState.collect { state ->
                         _playbackState.value = state
                     }
@@ -66,6 +69,8 @@ class PlaybackController @Inject constructor(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             Log.d(TAG, "Service disconnected")
+            stateCollectJob?.cancel()
+            stateCollectJob = null
             playbackService = null
             isBound = false
             _isServiceConnected.value = false
@@ -101,6 +106,7 @@ class PlaybackController @Inject constructor(
     /**
      * Set up content for playback.
      * Suspend function that waits for service connection before setting content.
+     * @return 서비스 연결에 실패하면 false
      */
     suspend fun setContent(
         sourceId: String,
@@ -109,8 +115,10 @@ class PlaybackController @Inject constructor(
         settings: LearningSettings,
         title: String = "",
         subtitle: String = "",
-        artworkUrl: String? = null
-    ) {
+        artworkUrl: String? = null,
+        startChunkIndex: Int = 0,
+        autoPlay: Boolean = false
+    ): Boolean {
         Log.d(TAG, "setContent: sourceId=$sourceId, audioUri=$audioUri, chunks=${chunks.size}")
 
         // 서비스가 연결될 때까지 대기 (최대 5초)
@@ -124,11 +132,13 @@ class PlaybackController @Inject constructor(
                 Log.d(TAG, "Service connected successfully")
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Service connection timeout after 5 seconds")
-                return
+                return false
             }
         }
 
-        playbackService?.setContent(sourceId, audioUri, chunks, settings, title, subtitle, artworkUrl)
+        val service = playbackService ?: return false
+        service.setContent(sourceId, audioUri, chunks, settings, title, subtitle, artworkUrl, startChunkIndex, autoPlay)
+        return true
     }
 
     fun play() {

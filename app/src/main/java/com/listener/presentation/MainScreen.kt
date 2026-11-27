@@ -49,7 +49,8 @@ fun MainScreen(
         && !isFullScreenPlayer
 
     // 전사 진행 중일 때 FAB 위치에 모래시계 표시
-    val isTranscribing = transcriptionState is TranscriptionState.InProgress
+    val isOnTranscriptionScreen = currentRoute?.startsWith("transcription/") == true
+    val isTranscribing = transcriptionState is TranscriptionState.InProgress && !isOnTranscriptionScreen
     val transcribingSourceId = (transcriptionState as? TranscriptionState.InProgress)?.sourceId
 
     Scaffold(
@@ -68,7 +69,9 @@ fun MainScreen(
                         onPrevious = { playerViewModel.previousChunk() },
                         onExpand = {
                             if (playbackState.sourceId.isNotEmpty()) {
-                                navController.navigate(Screen.FullScreenPlayer.createRoute(playbackState.sourceId))
+                                navController.navigate(Screen.FullScreenPlayer.createRoute(playbackState.sourceId)) {
+                                    launchSingleTop = true
+                                }
                             }
                         }
                     )
@@ -83,7 +86,9 @@ fun MainScreen(
             if (isTranscribing && transcribingSourceId != null) {
                 FloatingActionButton(
                     onClick = {
-                        navController.navigate(Screen.Transcription.createRoute(transcribingSourceId))
+                        navController.navigate(Screen.Transcription.createRoute(transcribingSourceId)) {
+                            launchSingleTop = true
+                        }
                     },
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary
@@ -103,7 +108,9 @@ fun MainScreen(
                 .padding(bottom = paddingValues.calculateBottomPadding())
                 .consumeWindowInsets(WindowInsets.navigationBars),
             onNavigateToPlayer = { sourceId ->
-                navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId))
+                navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId)) {
+                    launchSingleTop = true
+                }
             }
         )
     }

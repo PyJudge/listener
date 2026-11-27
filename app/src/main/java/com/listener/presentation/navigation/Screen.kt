@@ -72,8 +72,19 @@ sealed class Screen(
 
     data object TranscriptionQueue : Screen(route = "transcription_queue")
 
-    data object FullScreenPlayer : Screen(route = "player/{sourceId}") {
-        fun createRoute(sourceId: String) = "player/$sourceId"
+    data object FullScreenPlayer : Screen(route = "player/{sourceId}?playlistId={playlistId}&autoPlay={autoPlay}") {
+        const val NO_PLAYLIST = -1L
+        /**
+         * playlistId를 주면 플레이리스트 모드(항목 간 이동, 다음 항목 자동 재생)로 연다
+         * autoPlay면 열자마자 재생한다 (홈 "이어서 듣기" 카드의 재생 버튼)
+         */
+        fun createRoute(sourceId: String, playlistId: Long? = null, autoPlay: Boolean = false): String {
+            val params = buildList {
+                if (playlistId != null) add("playlistId=$playlistId")
+                if (autoPlay) add("autoPlay=true")
+            }
+            return if (params.isEmpty()) "player/$sourceId" else "player/$sourceId?${params.joinToString("&")}"
+        }
     }
 
     companion object {

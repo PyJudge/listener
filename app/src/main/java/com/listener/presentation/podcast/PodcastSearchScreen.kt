@@ -148,12 +148,12 @@ fun PodcastSearchScreen(
                 SearchContent.PROMPT -> EmptyState(
                     icon = AppIcons.Search,
                     title = "팟캐스트 찾기",
-                    description = "이름이나 주제로 팟캐스트를 찾아보십시오"
+                    description = "이름이나 주제로 찾을 수 있습니다"
                 )
                 SearchContent.NO_RESULT -> EmptyState(
                     icon = AppIcons.Search,
                     title = "검색 결과 없음",
-                    description = "다른 검색어로 찾아보십시오"
+                    description = "다른 검색어로 찾아 주십시오"
                 )
                 SearchContent.RESULTS -> LazyColumn(
                     state = listState,

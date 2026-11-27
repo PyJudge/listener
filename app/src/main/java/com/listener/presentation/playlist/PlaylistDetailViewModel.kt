@@ -12,9 +12,11 @@ import com.listener.data.local.db.entity.PlaylistEntity
 import com.listener.data.local.db.entity.PlaylistItemEntity
 import com.listener.service.RecordingManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,6 +72,8 @@ class PlaylistDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<PlaylistDetailUiState>(PlaylistDetailUiState.Loading)
     val uiState: StateFlow<PlaylistDetailUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         loadPlaylistDetail()
     }
@@ -81,19 +85,23 @@ class PlaylistDetailViewModel @Inject constructor(
     }
 
     private fun loadPlaylistDetail() {
-        viewModelScope.launch {
-            val playlist = playlistDao.getPlaylist(playlistId)
-            if (playlist == null) {
-                _uiState.value = PlaylistDetailUiState.Error("플레이리스트를 찾을 수 없습니다")
-                return@launch
-            }
-
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            // 플레이리스트 행도 Flow로 관찰해야 이름 변경이 다음 방출 때 되돌아가지 않는다
             combine(
+                playlistDao.observePlaylist(playlistId),
                 playlistDao.getPlaylistItems(playlistId),
                 recentLearningDao.getRecentLearnings(100)
-            ) { playlistItems, recentLearnings ->
-                Pair(playlistItems, recentLearnings)
-            }.collect { (playlistItems, recentLearnings) ->
+            ) { playlist, playlistItems, recentLearnings ->
+                Triple(playlist, playlistItems, recentLearnings)
+            }.collectLatest { (playlist, playlistItems, recentLearnings) ->
+                if (playlist == null) {
+                    // 삭제 직후(화면이 닫히는 중)에는 오류 화면을 깜빡이지 않는다
+                    if (_uiState.value !is PlaylistDetailUiState.Success) {
+                        _uiState.value = PlaylistDetailUiState.Error("플레이리스트를 찾을 수 없습니다")
+                    }
+                    return@collectLatest
+                }
                 val recentLearningsMap = recentLearnings.associateBy { it.sourceId }
 
                 var totalDurationMs = 0L
@@ -139,12 +147,16 @@ class PlaylistDetailViewModel @Inject constructor(
                     0f
                 }
 
+                // 콘텐츠 추가 대화상자 상태는 데이터 갱신으로 닫히지 않게 유지
+                val previous = _uiState.value as? PlaylistDetailUiState.Success
                 _uiState.value = PlaylistDetailUiState.Success(
                     playlist = playlist,
                     items = detailItems,
                     totalDurationMs = totalDurationMs,
                     progress = overallProgress,
-                    completedCount = completedCount
+                    completedCount = completedCount,
+                    showAddContentDialog = previous?.showAddContentDialog ?: false,
+                    availableContent = previous?.availableContent ?: emptyList()
                 )
             }
         }
@@ -250,14 +262,7 @@ class PlaylistDetailViewModel @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
             )
-            // Reload to update UI
-            _uiState.update { currentState ->
-                if (currentState is PlaylistDetailUiState.Success) {
-                    currentState.copy(playlist = currentState.playlist.copy(name = newName))
-                } else {
-                    currentState
-                }
-            }
+            // observePlaylist Flow가 새 이름을 방출하므로 별도 갱신 불필요
         }
     }
 

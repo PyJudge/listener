@@ -68,10 +68,13 @@ fun ListenerNavHost(
         composable(Screen.Home.route) {
             HomeScreen(
                 onNavigateToPlayer = { sourceId ->
-                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId))
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId)) { launchSingleTop = true }
+                },
+                onPlayFromHome = { sourceId ->
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, autoPlay = true)) { launchSingleTop = true }
                 },
                 onNavigateToPodcastDetail = { feedUrl ->
-                    navController.navigate(Screen.PodcastDetail.createRoute(feedUrl))
+                    navController.navigate(Screen.PodcastDetail.createRoute(feedUrl)) { launchSingleTop = true }
                 },
                 onNavigateToPodcast = {
                     navController.navigate(Screen.Podcast.route) {
@@ -92,7 +95,7 @@ fun ListenerNavHost(
                     }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId))
+                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
                 }
             )
         }
@@ -100,16 +103,16 @@ fun ListenerNavHost(
         composable(Screen.Playlist.route) {
             PlaylistScreen(
                 onNavigateToPlaylistDetail = { playlistId ->
-                    navController.navigate(Screen.PlaylistDetail.createRoute(playlistId))
+                    navController.navigate(Screen.PlaylistDetail.createRoute(playlistId)) { launchSingleTop = true }
                 },
                 onNavigateToFolderDetail = { folderId ->
-                    navController.navigate(Screen.FolderDetail.createRoute(folderId))
+                    navController.navigate(Screen.FolderDetail.createRoute(folderId)) { launchSingleTop = true }
                 },
                 onNavigateToPlayer = { sourceId ->
-                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId))
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId)) { launchSingleTop = true }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId))
+                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
                 }
             )
         }
@@ -123,10 +126,10 @@ fun ListenerNavHost(
                 playlistId = playlistId,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToPlayer = { sourceId ->
-                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId))
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, playlistId)) { launchSingleTop = true }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId))
+                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
                 }
             )
         }
@@ -140,19 +143,19 @@ fun ListenerNavHost(
                 folderId = folderId,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToPlayer = { sourceId ->
-                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId))
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId)) { launchSingleTop = true }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId))
+                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
                 }
             )
         }
 
         composable(Screen.Podcast.route) {
             PodcastScreen(
-                onNavigateToSearch = { navController.navigate(Screen.PodcastSearch.route) },
+                onNavigateToSearch = { navController.navigate(Screen.PodcastSearch.route) { launchSingleTop = true } },
                 onNavigateToDetail = { feedUrl ->
-                    navController.navigate(Screen.PodcastDetail.createRoute(feedUrl))
+                    navController.navigate(Screen.PodcastDetail.createRoute(feedUrl)) { launchSingleTop = true }
                 }
             )
         }
@@ -161,7 +164,7 @@ fun ListenerNavHost(
             PodcastSearchScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToDetail = { feedUrl ->
-                    navController.navigate(Screen.PodcastDetail.createRoute(feedUrl))
+                    navController.navigate(Screen.PodcastDetail.createRoute(feedUrl)) { launchSingleTop = true }
                 }
             )
         }
@@ -177,7 +180,7 @@ fun ListenerNavHost(
                 feedUrl = feedUrl,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId))
+                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
                 }
             )
         }
@@ -185,7 +188,7 @@ fun ListenerNavHost(
         composable(Screen.MediaFile.route) {
             MediaFileScreen(
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId))
+                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
                 }
             )
         }
@@ -225,16 +228,30 @@ fun ListenerNavHost(
 
         composable(
             route = Screen.FullScreenPlayer.route,
-            arguments = listOf(navArgument("sourceId") { type = NavType.StringType })
+            arguments = listOf(
+                navArgument("sourceId") { type = NavType.StringType },
+                navArgument("playlistId") {
+                    type = NavType.LongType
+                    defaultValue = Screen.FullScreenPlayer.NO_PLAYLIST
+                },
+                navArgument("autoPlay") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
         ) { backStackEntry ->
             val sourceId = backStackEntry.arguments?.getString("sourceId") ?: ""
+            val playlistId = backStackEntry.arguments?.getLong("playlistId")
+                ?.takeIf { it != Screen.FullScreenPlayer.NO_PLAYLIST }
             FullScreenPlayerScreen(
                 sourceId = sourceId,
+                openPlaylistId = playlistId,
+                autoPlay = backStackEntry.arguments?.getBoolean("autoPlay") ?: false,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToTranscription = { transcriptionSourceId ->
                     // D2: 전사 미완료 시 TranscriptionScreen으로 이동
                     navController.popBackStack()
-                    navController.navigate(Screen.Transcription.createRoute(transcriptionSourceId))
+                    navController.navigate(Screen.Transcription.createRoute(transcriptionSourceId)) { launchSingleTop = true }
                 }
             )
         }

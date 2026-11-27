@@ -14,7 +14,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 class ApiKeyNotSetException(provider: String) :
-    Exception("$provider API 키가 없습니다. 설정에서 API 키를 입력해 주십시오.")
+    Exception("$provider API 키가 없습니다. 설정에서 키를 넣으면 전사할 수 있습니다.")
 
 @Singleton
 class OpenAiService @Inject constructor(

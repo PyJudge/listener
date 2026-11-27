@@ -140,7 +140,7 @@ fun MiniPlayer(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = state.title.ifEmpty { "콘텐츠 없음" },
+                        text = state.title.ifEmpty { "재생 중인 항목 없음" },
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -150,7 +150,7 @@ fun MiniPlayer(
                             "${state.currentChunkIndex + 1} / ${state.totalChunks}" +
                                 if (state.subtitle.isNotEmpty()) " · ${state.subtitle}" else ""
                         } else {
-                            state.subtitle.ifEmpty { "재생할 항목을 골라 주십시오" }
+                            state.subtitle.ifEmpty { "들을 항목을 고르면 여기에 나타납니다" }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

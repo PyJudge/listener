@@ -33,6 +33,26 @@ interface TranscriptionQueueDao {
     @Query("SELECT * FROM transcription_queue WHERE status IN ('DOWNLOADING', 'TRANSCRIBING', 'PROCESSING') LIMIT 1")
     suspend fun getCurrentProcessing(): TranscriptionQueueEntity?
 
+    /**
+     * 프로세스가 죽어 진행 중 상태로 남은 항목을 대기로 되돌린다 (앱 시작 시 1회).
+     * @return 되돌린 행 수
+     */
+    @Query(
+        "UPDATE transcription_queue SET status = 'PENDING', progress = 0, startedAt = NULL " +
+            "WHERE status IN ('DOWNLOADING', 'TRANSCRIBING', 'PROCESSING')"
+    )
+    suspend fun resetInProgressToPending(): Int
+
+    /** 지정한 sourceId 외의 진행 중 항목을 대기로 되돌린다 (다른 전사에 밀려난 경우) */
+    @Query(
+        "UPDATE transcription_queue SET status = 'PENDING', progress = 0 " +
+            "WHERE status IN ('DOWNLOADING', 'TRANSCRIBING', 'PROCESSING') AND sourceId != :sourceId"
+    )
+    suspend fun resetInProgressExcept(sourceId: String): Int
+
+    @Query("UPDATE transcription_queue SET status = :status, progress = :progress, completedAt = :completedAt WHERE id = :id")
+    suspend fun markCompleted(id: Long, status: String, progress: Float, completedAt: Long)
+
     @Query("SELECT MAX(orderIndex) FROM transcription_queue")
     suspend fun getMaxOrderIndex(): Int?
 

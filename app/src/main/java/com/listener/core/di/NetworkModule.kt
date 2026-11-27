@@ -49,6 +49,23 @@ object NetworkModule {
             .build()
     }
 
+    /**
+     * Whisper 전사 전용 클라이언트.
+     * 큰 오디오 업로드 + 서버 처리 시간이 길어 일반 API보다 읽기/쓰기 타임아웃을 길게 둔다.
+     * (Repository의 조각당 전체 타임아웃 15분보다 짧게 유지)
+     */
+    @Provides
+    @Singleton
+    @Named("Transcription")
+    fun provideTranscriptionOkHttpClient(baseClient: OkHttpClient): OkHttpClient {
+        return baseClient.newBuilder()
+            .readTimeout(TRANSCRIPTION_IO_TIMEOUT_SEC, TimeUnit.SECONDS)
+            .writeTimeout(TRANSCRIPTION_IO_TIMEOUT_SEC, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private const val TRANSCRIPTION_IO_TIMEOUT_SEC = 600L // 10분
+
     @Provides
     @Singleton
     @Named("iTunes")
@@ -63,7 +80,7 @@ object NetworkModule {
     @Provides
     @Singleton
     @Named("OpenAI")
-    fun provideOpenAiRetrofit(okHttpClient: OkHttpClient): Retrofit {
+    fun provideOpenAiRetrofit(@Named("Transcription") okHttpClient: OkHttpClient): Retrofit {
         return Retrofit.Builder()
             .baseUrl("https://api.openai.com/")
             .client(okHttpClient)
@@ -86,7 +103,7 @@ object NetworkModule {
     @Provides
     @Singleton
     @Named("Groq")
-    fun provideGroqRetrofit(okHttpClient: OkHttpClient): Retrofit {
+    fun provideGroqRetrofit(@Named("Transcription") okHttpClient: OkHttpClient): Retrofit {
         return Retrofit.Builder()
             .baseUrl("https://api.groq.com/")
             .client(okHttpClient)

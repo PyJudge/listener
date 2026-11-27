@@ -100,6 +100,7 @@ class HomeViewModelTest {
         whenever(podcastDao.getNewEpisodes(any(), any())).thenReturn(flowOf(mockEpisodes))
         whenever(podcastDao.getAllSubscriptions()).thenReturn(flowOf(mockSubscriptions))
         whenever(playlistDao.getAllPlaylists()).thenReturn(flowOf(mockPlaylists))
+        whenever(playlistDao.getAllPlaylistItems()).thenReturn(flowOf(emptyList()))
         runBlocking {
             whenever(playlistDao.getPlaylistItemsList(any())).thenReturn(emptyList())
         }

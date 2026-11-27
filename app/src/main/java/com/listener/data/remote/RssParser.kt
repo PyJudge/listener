@@ -19,7 +19,8 @@ import javax.inject.Singleton
 data class RssFeedResult(
     val channelTitle: String?,
     val channelDescription: String?,
-    val episodes: List<PodcastEpisodeEntity>
+    val episodes: List<PodcastEpisodeEntity>,
+    val channelArtworkUrl: String? = null
 )
 
 @Singleton
@@ -33,9 +34,44 @@ class RssParser @Inject constructor() {
 
     companion object {
         private const val PARSE_TIMEOUT_MS = 60_000L
-        private val RFC_2822_FORMAT = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US)
-        private val RFC_2822_FORMAT_ALT = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US)
-        private val ISO_8601_FORMAT = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US)
+
+        /** 날짜를 해석하지 못했을 때의 값. 저장 시 기존 pubDate가 있으면 그것을 유지한다. */
+        const val UNKNOWN_PUB_DATE = 0L
+
+        // SimpleDateFormat은 스레드 안전하지 않으므로 패턴만 두고 호출마다 새 인스턴스를 만든다
+        private val DATE_PATTERNS = listOf(
+            "EEE, d MMM yyyy HH:mm:ss Z",
+            "EEE, d MMM yyyy HH:mm:ss zzz",
+            "EEE, d MMM yyyy HH:mm Z",
+            "EEE, d MMM yyyy HH:mm zzz",
+            "d MMM yyyy HH:mm:ss Z",
+            "d MMM yyyy HH:mm:ss zzz",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ssZ",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd"
+        )
+
+        /**
+         * RSS pubDate 문자열을 epoch ms로 변환. 형식마다 따로 시도하고(하나가 실패해도 다음 형식 시도),
+         * 모두 실패하면 [UNKNOWN_PUB_DATE]를 돌려준다. (예전처럼 현재 시각을 쓰면 새로고침마다 날짜가 바뀐다)
+         */
+        internal fun parseDate(dateStr: String?): Long {
+            val raw = dateStr?.trim()?.takeIf { it.isNotEmpty() } ?: return UNKNOWN_PUB_DATE
+            // 요일 표기가 틀린 피드가 있어 요일을 뗀 문자열도 시도한다
+            val candidates = listOf(raw, raw.substringAfter(", ", raw).trim()).distinct()
+            for (candidate in candidates) {
+                for (pattern in DATE_PATTERNS) {
+                    val time = runCatching {
+                        SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
+                            .parse(candidate)?.time
+                    }.getOrNull()
+                    if (time != null && time > 0L) return time
+                }
+            }
+            return UNKNOWN_PUB_DATE
+        }
     }
 
     suspend fun parseEpisodes(feedUrl: String): Result<List<PodcastEpisodeEntity>> =
@@ -89,6 +125,8 @@ class RssParser @Inject constructor() {
         // Channel level info
         var channelTitle: String? = null
         var channelDescription: String? = null
+        var channelArtworkUrl: String? = null
+        var insideChannelImage = false
 
         // Text accumulators for tags that may contain HTML/CDATA
         val channelDescriptionBuilder = StringBuilder()
@@ -107,6 +145,16 @@ class RssParser @Inject constructor() {
                         currentTag.equals("item", ignoreCase = true) -> {
                             insideItem = true
                             currentEpisode = EpisodeBuilder()
+                        }
+                        // 채널 아트워크: <itunes:image href="..."/> 우선, 없으면 <image><url>
+                        insideChannel && !insideItem &&
+                                currentTag.equals("itunes:image", ignoreCase = true) -> {
+                            parser.getAttributeValue(null, "href")?.takeIf { it.isNotBlank() }?.let {
+                                channelArtworkUrl = it.trim()
+                            }
+                        }
+                        insideChannel && !insideItem && currentTag.equals("image", ignoreCase = true) -> {
+                            insideChannelImage = true
                         }
                         insideItem && currentTag.equals("enclosure", ignoreCase = true) -> {
                             val type = parser.getAttributeValue(null, "type") ?: ""
@@ -157,6 +205,10 @@ class RssParser @Inject constructor() {
                         } else if (insideChannel && !insideItem) {
                             // Channel level (podcast info)
                             when {
+                                insideChannelImage && currentTag.equals("url", ignoreCase = true) -> {
+                                    if (channelArtworkUrl == null) channelArtworkUrl = trimmedText
+                                }
+                                insideChannelImage -> Unit // <image><title> 등은 채널 제목이 아니다
                                 currentTag.equals("title", ignoreCase = true) && channelTitle == null ->
                                     channelTitle = trimmedText
                             }
@@ -177,6 +229,9 @@ class RssParser @Inject constructor() {
                         }
                         tagName.equals("channel", ignoreCase = true) -> {
                             insideChannel = false
+                        }
+                        insideChannelImage && tagName.equals("image", ignoreCase = true) -> {
+                            insideChannelImage = false
                         }
                         // Finish collecting description
                         collectingChannelDescription &&
@@ -207,7 +262,8 @@ class RssParser @Inject constructor() {
         return RssFeedResult(
             channelTitle = channelTitle,
             channelDescription = channelDescription?.take(2000),
-            episodes = episodes
+            episodes = episodes,
+            channelArtworkUrl = channelArtworkUrl
         )
     }
 
@@ -286,19 +342,6 @@ class RssParser @Inject constructor() {
                 }
             } catch (e: Exception) {
                 null
-            }
-        }
-
-        private fun parseDate(dateStr: String?): Long {
-            if (dateStr == null) return System.currentTimeMillis()
-
-            return try {
-                RFC_2822_FORMAT.parse(dateStr)?.time
-                    ?: RFC_2822_FORMAT_ALT.parse(dateStr)?.time
-                    ?: ISO_8601_FORMAT.parse(dateStr)?.time
-                    ?: System.currentTimeMillis()
-            } catch (e: Exception) {
-                System.currentTimeMillis()
             }
         }
     }

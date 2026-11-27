@@ -98,7 +98,7 @@ class RechunkUseCaseTest {
 
         val result = rechunkUseCase.execute(sourceId, newSettings, deleteRecordings = true)
 
-        verify(recordingManager).deleteAllRecordings(sourceId)
+        verify(recordingManager).remapRecordings(org.mockito.kotlin.eq(sourceId), org.mockito.kotlin.any())
         verify(transcriptionRepository).saveChunks(sourceId, newChunks)
         assertTrue(result is RechunkResult.Success)
         assertEquals(newChunks, (result as RechunkResult.Success).chunks)
@@ -118,7 +118,7 @@ class RechunkUseCaseTest {
         val result = rechunkUseCase.execute(sourceId, newSettings, deleteRecordings = true)
 
         assertTrue(result is RechunkResult.Error)
-        assertEquals("전사 결과를 찾을 수 없습니다", (result as RechunkResult.Error).message)
+        assertEquals("전사 결과가 없습니다", (result as RechunkResult.Error).message)
     }
 
     @Test
@@ -142,7 +142,7 @@ class RechunkUseCaseTest {
 
         val result = rechunkUseCase.execute(sourceId, newSettings, deleteRecordings = false)
 
-        verify(recordingManager, never()).deleteAllRecordings(sourceId)
+        verify(recordingManager, never()).remapRecordings(org.mockito.kotlin.any(), org.mockito.kotlin.any())
         assertTrue(result is RechunkResult.Success)
     }
 

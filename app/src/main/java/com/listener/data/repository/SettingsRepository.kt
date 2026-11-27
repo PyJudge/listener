@@ -165,4 +165,20 @@ class SettingsRepository @Inject constructor(
     suspend fun setPendingRechunk(pending: Boolean) {
         dataStore.edit { it[Keys.PENDING_RECHUNK] = pending }
     }
+
+    /**
+     * 재계산에 쓴 설정이 지금 설정과 같을 때만 대기 플래그 해제 (한 번의 edit로 원자적으로)
+     * - 재계산 도중 사용자가 값을 또 바꿨다면 플래그를 남겨 다음 재계산이 돌도록 함
+     */
+    suspend fun clearPendingRechunkIfApplied(applied: ChunkSettings) {
+        dataStore.edit { prefs ->
+            val split = prefs[Keys.SPLIT_LONG_CHUNKS] ?: true
+            val current = ChunkSettings(
+                sentenceOnly = prefs[Keys.SENTENCE_ONLY] ?: true,
+                minChunkMs = prefs[Keys.MIN_CHUNK_MS] ?: 1200L,
+                maxChunkMs = if (split) prefs[Keys.MAX_CHUNK_MS] ?: 15000L else 0L
+            )
+            if (current == applied) prefs[Keys.PENDING_RECHUNK] = false
+        }
+    }
 }

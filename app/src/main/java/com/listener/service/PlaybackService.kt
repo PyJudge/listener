@@ -13,6 +13,7 @@ import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -155,7 +156,7 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
-        mediaSession = MediaSession.Builder(this, player!!)
+        mediaSession = MediaSession.Builder(this, SessionPlayer(player!!))
             .setSessionActivity(pendingIntent)
             .setCallback(mediaSessionCallback)
             .build()
@@ -174,6 +175,52 @@ class PlaybackService : MediaSessionService() {
     private val mediaSessionCallback = object : MediaSession.Callback {
         // 기본 구현 사용 (play/pause 자동 처리)
         // 추가 커스텀 동작이 필요하면 여기에 오버라이드
+    }
+
+    /**
+     * 알림/잠금화면/이어폰 버튼을 학습 로직으로 연결하는 Player 래퍼
+     * - ExoPlayer를 직접 재생/정지하면 청크 끝 감시와 상태 머신이 어긋남
+     * - 이전/다음 버튼은 청크 이동으로 동작
+     */
+    @OptIn(UnstableApi::class)
+    private inner class SessionPlayer(exo: ExoPlayer) : ForwardingPlayer(exo) {
+        override fun play() {
+            when (stateMachine.state.value) {
+                LearningState.Paused -> this@PlaybackService.resume()
+                LearningState.Idle -> this@PlaybackService.play()
+                // Gap/녹음 중엔 ExoPlayer가 멈춰 있어 알림에 "재생"이 보이지만 학습은 진행 중 → 누르면 일시정지
+                else -> if (stateMachine.state.value.isPlayerIdleByDesign()) {
+                    this@PlaybackService.pause()
+                } else if (!wrappedPlayer.isPlaying) {
+                    wrappedPlayer.play()
+                }
+            }
+        }
+
+        override fun pause() {
+            this@PlaybackService.pause()
+        }
+
+        override fun seekToNext() = nextChunk()
+        override fun seekToNextMediaItem() = nextChunk()
+        override fun seekToPrevious() = previousChunk()
+        override fun seekToPreviousMediaItem() = previousChunk()
+
+        override fun getAvailableCommands(): Player.Commands =
+            super.getAvailableCommands().buildUpon()
+                .add(Player.COMMAND_SEEK_TO_NEXT)
+                .add(Player.COMMAND_SEEK_TO_PREVIOUS)
+                .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                .build()
+
+        override fun isCommandAvailable(command: Int): Boolean = when (command) {
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> true
+            else -> super.isCommandAvailable(command)
+        }
     }
 
     override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
@@ -217,18 +264,30 @@ class PlaybackService : MediaSessionService() {
         settings: LearningSettings,
         title: String = "",
         subtitle: String = "",
-        artworkUrl: String? = null
+        artworkUrl: String? = null,
+        startChunkIndex: Int = 0,
+        autoPlay: Boolean = false
     ) {
+        // 이전 콘텐츠의 Gap 타이머/녹음/청크 끝 감시가 새 콘텐츠에 끼어들지 않도록 정리
+        val cleanup = detachPendingOperations()
+        serviceScope.launch { cleanup() }
+        player?.pause()
+        stateMachine.stop()
+
+        val startIndex = startChunkIndex.coerceIn(0, maxOf(0, chunks.size - 1))
         this.sourceId = sourceId
         this.audioUri = audioUri
         this.chunks = chunks
-        this.currentChunkIndex = 0
+        this.currentChunkIndex = startIndex
         stateMachine.updateSettings(settings)
+        stateMachine.onChunkChanged(startIndex)
 
         updatePlaybackState {
             copy(
                 sourceId = sourceId,
-                currentChunkIndex = 0,
+                isPlaying = false,
+                learningState = LearningState.Idle,
+                currentChunkIndex = startIndex,
                 totalChunks = chunks.size,
                 settings = settings,
                 title = title,
@@ -257,14 +316,19 @@ class PlaybackService : MediaSessionService() {
 
         player?.setMediaItem(mediaItem)
         player?.prepare()
+        chunks.getOrNull(startIndex)?.let { player?.seekTo(it.startMs) }
         isUserRecordingLoaded = false
+
+        if (autoPlay) play()
     }
 
     fun play() {
         if (chunks.isEmpty()) return
         stateMachine.play()
         playCurrentChunk()
-        updatePlaybackState { copy(isPlaying = true, learningState = stateMachine.state.value) }
+        updatePlaybackState {
+            copy(isPlaying = true, learningState = stateMachine.state.value, contentComplete = false)
+        }
     }
 
     fun pause() {
@@ -344,6 +408,7 @@ class PlaybackService : MediaSessionService() {
                     currentChunk?.startMs ?: 0L
                 }
 
+                ensurePrepared()
                 if (validPosition > 0) {
                     player?.seekTo(validPosition)
                 }
@@ -368,7 +433,8 @@ class PlaybackService : MediaSessionService() {
                     updatePlaybackState {
                         copy(
                             currentChunkIndex = this@PlaybackService.currentChunkIndex,
-                            learningState = stateMachine.state.value
+                            learningState = stateMachine.state.value,
+                            contentComplete = false
                         )
                     }
                     saveProgress()
@@ -392,7 +458,8 @@ class PlaybackService : MediaSessionService() {
                     updatePlaybackState {
                         copy(
                             currentChunkIndex = this@PlaybackService.currentChunkIndex,
-                            learningState = stateMachine.state.value
+                            learningState = stateMachine.state.value,
+                            contentComplete = false
                         )
                     }
                     saveProgress()
@@ -402,17 +469,45 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * 청크 재계산(설정 변경) 후 재생 중인 콘텐츠의 청크 교체
+     * - 현재 듣던 위치를 담은 새 청크로 인덱스를 옮김
+     * - 학습 진행 중이면 그 청크를 처음부터 다시 재생 (텍스트-음성 싱크 유지)
+     */
     fun updateChunks(newChunks: List<Chunk>) {
-        this.chunks = newChunks
-        // 현재 인덱스가 범위를 벗어나면 조정
-        if (currentChunkIndex >= newChunks.size) {
-            currentChunkIndex = maxOf(0, newChunks.size - 1)
-        }
-        updatePlaybackState {
-            copy(
-                currentChunkIndex = currentChunkIndex,
-                totalChunks = newChunks.size
-            )
+        if (newChunks.isEmpty() || newChunks == chunks) return
+        serviceScope.launch {
+            navigationMutex.withLock {
+                val anchorMs = chunks.getOrNull(currentChunkIndex)?.startMs ?: 0L
+                val newIndex = newChunks.indexOfLast { it.startMs <= anchorMs }.coerceAtLeast(0)
+                val state = stateMachine.state.value
+                val wasActive = state != LearningState.Idle && state != LearningState.Paused
+
+                val cleanup = detachPendingOperations()
+                chunks = newChunks
+                currentChunkIndex = newIndex
+                stateMachine.onChunkChanged(newIndex)
+                if (wasActive) {
+                    stateMachine.stop()
+                    stateMachine.play()
+                    playCurrentChunk()
+                } else if (state == LearningState.Paused) {
+                    // 재개 시 새 청크 처음부터 (resume이 범위 밖 위치를 청크 시작으로 보정)
+                    stateMachine.stop()
+                    player?.pause()
+                }
+                updatePlaybackState {
+                    copy(
+                        currentChunkIndex = newIndex,
+                        totalChunks = newChunks.size,
+                        isPlaying = wasActive,
+                        learningState = stateMachine.state.value,
+                        contentComplete = false
+                    )
+                }
+                saveProgress()
+                serviceScope.launch { cleanup() }
+            }
         }
     }
 
@@ -430,7 +525,8 @@ class PlaybackService : MediaSessionService() {
                     updatePlaybackState {
                         copy(
                             currentChunkIndex = this@PlaybackService.currentChunkIndex,
-                            learningState = stateMachine.state.value
+                            learningState = stateMachine.state.value,
+                            contentComplete = false
                         )
                     }
                     saveProgress()
@@ -460,6 +556,22 @@ class PlaybackService : MediaSessionService() {
 
         stateMachine.updateSettings(settings)
         updatePlaybackState { copy(settings = settings) }
+
+        // 진행 중에 모드가 바뀌면 Gap/녹음 단계가 새 모드와 맞지 않아 멈출 수 있음 → 현재 청크를 새 모드로 다시 시작
+        val state = stateMachine.state.value
+        if (oldMode != newMode && state != LearningState.Idle && state != LearningState.Paused) {
+            serviceScope.launch {
+                navigationMutex.withLock {
+                    val cleanup = detachPendingOperations()
+                    stateMachine.onChunkChanged(currentChunkIndex)
+                    stateMachine.stop()
+                    stateMachine.play()
+                    playCurrentChunk()
+                    updatePlaybackState { copy(isPlaying = true, learningState = stateMachine.state.value) }
+                    serviceScope.launch { cleanup() }
+                }
+            }
+        }
     }
 
     private fun playCurrentChunk() {
@@ -471,9 +583,23 @@ class PlaybackService : MediaSessionService() {
             isUserRecordingLoaded = false
         }
         currentChunkEndMs = chunk.endMs
+        ensurePrepared()
         player?.seekTo(chunk.startMs)
         player?.play()
         startPositionMonitoring()
+    }
+
+    /**
+     * 재생 오류(파일 읽기 실패 등)가 한 번 나면 ExoPlayer는 IDLE에 머물러 play()를 불러도 소리가 나지 않음
+     * → 재생 전에 다시 준비시키고 남아 있던 오류 표시를 지운다
+     */
+    private fun ensurePrepared() {
+        val p = player ?: return
+        if (p.playbackState == Player.STATE_IDLE && p.mediaItemCount > 0) {
+            Log.w("PlaybackService", "Player was idle (previous error?), re-preparing")
+            p.prepare()
+            if (_playbackState.value.error != null) updatePlaybackState { copy(error = null) }
+        }
     }
 
     private fun startPositionMonitoring() {
@@ -578,7 +704,13 @@ class PlaybackService : MediaSessionService() {
                     val newIndex = currentChunkIndex  // 로컬 변수로 캡처
                     stateMachine.play()
                     playCurrentChunk()
-                    updatePlaybackState { copy(currentChunkIndex = newIndex, contentComplete = false) }
+                    updatePlaybackState {
+                        copy(
+                            currentChunkIndex = newIndex,
+                            learningState = stateMachine.state.value,
+                            contentComplete = false
+                        )
+                    }
                     saveProgress()
                 } else {
                     // D1: End of content - 플레이리스트 자동 전환을 위해 contentComplete 설정
@@ -774,8 +906,14 @@ class PlaybackService : MediaSessionService() {
                 Player.STATE_BUFFERING -> { /* buffering */ }
                 Player.STATE_READY -> { /* ready */ }
                 Player.STATE_ENDED -> {
+                    val wasMonitoring = isMonitoringActive
                     stopPositionMonitoring()
-                    updatePlaybackState { copy(isPlaying = false, learningState = LearningState.Idle) }
+                    if (wasMonitoring && !isUserRecordingLoaded) {
+                        // 마지막 청크 endMs가 실제 파일 길이 이상이면 위치 감시가 끝을 못 잡음 → 여기서 청크 완료 처리
+                        onChunkPlaybackComplete()
+                    } else if (!isUserRecordingLoaded) {
+                        updatePlaybackState { copy(isPlaying = false, learningState = LearningState.Idle) }
+                    }
                 }
             }
         }
@@ -790,8 +928,8 @@ class PlaybackService : MediaSessionService() {
             val errorMessage = when (error.errorCode) {
                 PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "오디오 파일을 찾을 수 없습니다"
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "네트워크 연결에 실패했습니다"
-                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "네트워크 연결 시간이 초과되었습니다"
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> "오디오 디코더 초기화에 실패했습니다"
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "네트워크가 응답하지 않습니다"
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> "이 오디오는 재생할 수 없습니다"
                 PlaybackException.ERROR_CODE_DECODING_FAILED -> "오디오 파일이 손상되었거나 지원하지 않는 형식입니다"
                 else -> "오디오 재생 오류: ${error.message ?: "알 수 없는 오류"}"
             }

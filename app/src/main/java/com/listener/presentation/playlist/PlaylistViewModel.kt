@@ -6,6 +6,7 @@ import com.listener.data.local.db.dao.FolderDao
 import com.listener.data.local.db.dao.LocalFileDao
 import com.listener.data.local.db.dao.PlaylistDao
 import com.listener.data.local.db.dao.PodcastDao
+import com.listener.data.local.db.dao.RecentLearningDao
 import com.listener.data.local.db.dao.TranscriptionDao
 import com.listener.data.local.db.entity.FolderEntity
 import com.listener.data.local.db.entity.FolderItemEntity
@@ -14,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -76,7 +78,8 @@ class PlaylistViewModel @Inject constructor(
     private val folderDao: FolderDao,
     private val transcriptionDao: TranscriptionDao,
     private val podcastDao: PodcastDao,
-    private val localFileDao: LocalFileDao
+    private val localFileDao: LocalFileDao,
+    private val recentLearningDao: RecentLearningDao
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlaylistUiState(isLoading = true))
@@ -88,13 +91,22 @@ class PlaylistViewModel @Inject constructor(
 
     private fun loadData() {
         viewModelScope.launch {
+            // 개수/길이/진행률은 아래에서 일회성 쿼리로 계산하므로, 그 값이 의존하는
+            // playlist_items / folder_items / recent_learnings 변경도 재계산 트리거로 관찰한다
+            val itemTriggers = combine(
+                playlistDao.getAllPlaylistItems(),
+                folderDao.getAllFolderItems(),
+                recentLearningDao.observeAll()
+            ) { _, _, _ -> Unit }
+
             combine(
                 transcriptionDao.getAllTranscriptions(),
                 folderDao.getAllFolders(),
-                playlistDao.getAllPlaylists()
-            ) { transcriptions, folders, playlists ->
+                playlistDao.getAllPlaylists(),
+                itemTriggers
+            ) { transcriptions, folders, playlists, _ ->
                 Triple(transcriptions, folders, playlists)
-            }.collect { (transcriptions, folders, playlists) ->
+            }.collectLatest { (transcriptions, folders, playlists) ->
                 // Load transcribed items
                 val transcribedItems = transcriptions.mapNotNull { transcription ->
                     getTranscribedContentItem(transcription.sourceId, transcription.createdAt)

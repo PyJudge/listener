@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,9 +109,12 @@ private val AccentColor: Color @Composable get() = Accent
 @Composable
 fun FullScreenPlayerScreen(
     sourceId: String = "",
+    openPlaylistId: Long? = null,
+    autoPlay: Boolean = false,
     onNavigateBack: () -> Unit = {},
     onNavigateToTranscription: (String) -> Unit = {},
-    viewModel: PlayerViewModel = hiltViewModel()
+    // 미니 플레이어와 같은 Activity 범위 인스턴스를 써야 플레이리스트/재생 상태가 화면을 닫아도 유지됨
+    viewModel: PlayerViewModel = hiltViewModel(LocalContext.current.findActivity())
 ) {
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val chunks by viewModel.chunks.collectAsStateWithLifecycle()
@@ -124,9 +128,18 @@ fun FullScreenPlayerScreen(
     // BUG-C3 Fix: Context for Toast
     val context = LocalContext.current
 
-    LaunchedEffect(sourceId) {
-        if (sourceId.isNotEmpty()) {
-            viewModel.loadBySourceId(sourceId)
+    // 화면 회전 등으로 다시 그려질 때 다시 열면, 플레이리스트에서 넘어간 다음 항목이 처음 항목으로 되돌아감
+    // → 이 화면(내비게이션 항목)마다 한 번만 연다
+    // 단, 백그라운드에서 프로세스가 종료됐다 복원되면 ViewModel이 새로 만들어져 아무것도 로드되지 않았으므로 다시 연다
+    var openedBy by rememberSaveable(sourceId, openPlaylistId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(sourceId, openPlaylistId) {
+        if (sourceId.isNotEmpty() && openedBy != viewModel.instanceKey) {
+            openedBy = viewModel.instanceKey
+            if (openPlaylistId != null) {
+                viewModel.openFromPlaylist(openPlaylistId, sourceId)
+            } else {
+                viewModel.openSingle(sourceId, autoPlay)
+            }
         }
     }
 
@@ -152,7 +165,7 @@ fun FullScreenPlayerScreen(
             // BUG-C3 Fix: 권한 거부 시 토스트 표시하고 LR 모드 유지
             Toast.makeText(
                 context,
-                "녹음 권한이 없어 L/R 모드로 유지됩니다",
+                "녹음 권한이 없어 L/R 모드로 듣습니다",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -466,14 +479,14 @@ private fun ModernHeader(
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title.ifEmpty { "콘텐츠 없음" },
+                    text = title.ifEmpty { "재생 중인 항목 없음" },
                     style = MaterialTheme.typography.titleMedium,
                     color = Ink,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = subtitle.ifEmpty { "재생할 항목을 골라 주십시오" },
+                    text = subtitle.ifEmpty { "들을 항목을 고르면 여기에 나타납니다" },
                     style = MaterialTheme.typography.bodySmall,
                     color = InkMuted,
                     maxLines = 1,
@@ -982,4 +995,11 @@ private fun FullScreenPlayerPreview() {
     ListenerTheme(darkTheme = true) {
         // Preview without ViewModel
     }
+}
+
+/** Compose Context에서 Activity(ViewModelStoreOwner)를 찾음 */
+private tailrec fun android.content.Context.findActivity(): androidx.activity.ComponentActivity = when (this) {
+    is androidx.activity.ComponentActivity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> error("Activity를 찾을 수 없습니다")
 }

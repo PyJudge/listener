@@ -185,7 +185,8 @@ private fun buildMetaInfo(durationMs: Long?, pubDate: Long?): String {
         parts.add("${minutes}분")
     }
 
-    pubDate?.let {
+    // 0은 날짜를 해석하지 못한 피드 (RssParser.UNKNOWN_PUB_DATE)
+    pubDate?.takeIf { it > 0L }?.let {
         val dateFormat = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
         parts.add(dateFormat.format(Date(it)))
     }

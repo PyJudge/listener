@@ -118,11 +118,19 @@ class PlayerViewModelPlaylistAutoAdvanceTest {
         Dispatchers.setMain(testDispatcher)
 
         transcriptionRepository = mock()
+        whenever(transcriptionRepository.observeChunks(org.mockito.kotlin.any())).thenReturn(kotlinx.coroutines.flow.emptyFlow())
         playlistDao = mock()
         podcastDao = mock()
         localFileDao = mock()
         recentLearningDao = mock()
         playbackController = mock()
+        kotlinx.coroutines.runBlocking {
+            whenever(playbackController.setContent(
+                org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+                org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+                org.mockito.kotlin.anyOrNull(), org.mockito.kotlin.any(), org.mockito.kotlin.any()
+            )).thenReturn(true)
+        }
         settingsRepository = mock()
 
         whenever(playbackController.playbackState).thenReturn(mockPlaybackState)

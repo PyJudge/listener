@@ -61,15 +61,18 @@ class HomeViewModel @Inject constructor(
                 recentLearningDao.getRecentLearnings(5),
                 podcastDao.getNewEpisodes(threeDaysAgo, 10),
                 podcastDao.getAllSubscriptions(),
-                playlistDao.getAllPlaylists()
-            ) { learnings, episodes, subscriptions, playlists ->
+                playlistDao.getAllPlaylists(),
+                // 항목 추가/삭제 시 개수가 바로 갱신되도록 playlist_items도 관찰
+                playlistDao.getAllPlaylistItems()
+            ) { learnings, episodes, subscriptions, playlists, allItems ->
                 // Build podcast name map
                 val nameMap = subscriptions.associate { it.feedUrl to it.title }
                 val artworkMap = subscriptions.mapNotNull { sub -> sub.artworkUrl?.let { sub.feedUrl to it } }.toMap()
 
                 // Calculate playlist item counts
+                val countsById = allItems.groupingBy { it.playlistId }.eachCount()
                 val itemCounts = playlists.associate { playlist ->
-                    playlist.id to playlistDao.getPlaylistItemsList(playlist.id).size
+                    playlist.id to (countsById[playlist.id] ?: 0)
                 }
 
                 HomeUiState(

@@ -17,12 +17,12 @@ fun RecordingDeleteWarningDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("녹음 삭제 경고") },
+        title = { Text("녹음이 지워집니다") },
         text = {
             Text(
-                "전사 설정을 바꾸면 학습 구간을 다시 계산합니다.\n\n" +
-                "지금 저장된 녹음 ${recordingCount}개가 삭제됩니다.\n\n" +
-                "계속하시겠습니까?"
+                "청크를 다시 나누면 경계가 바뀐 청크의 녹음이 지워집니다.\n" +
+                "저장된 녹음은 ${recordingCount}개입니다.\n\n" +
+                "그래도 바꾸시겠습니까?"
             )
         },
         confirmButton = {
@@ -32,7 +32,7 @@ fun RecordingDeleteWarningDialog(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
-                Text("삭제하고 변경")
+                Text("바꾸기")
             }
         },
         dismissButton = {

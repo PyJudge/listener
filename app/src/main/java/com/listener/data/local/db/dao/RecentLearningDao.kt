@@ -12,6 +12,10 @@ interface RecentLearningDao {
     @Query("SELECT * FROM recent_learnings ORDER BY lastAccessedAt DESC LIMIT :limit")
     fun getRecentLearnings(limit: Int = 5): Flow<List<RecentLearningEntity>>
 
+    /** 전체 학습 기록 관찰 (플레이리스트/폴더 진행률 갱신 트리거) */
+    @Query("SELECT * FROM recent_learnings")
+    fun observeAll(): Flow<List<RecentLearningEntity>>
+
     @Query("SELECT * FROM recent_learnings WHERE sourceId = :sourceId")
     suspend fun getRecentLearning(sourceId: String): RecentLearningEntity?
 

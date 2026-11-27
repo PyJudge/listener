@@ -13,8 +13,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -61,18 +61,21 @@ class FolderDetailViewModel @Inject constructor(
 
     private fun loadFolderDetail() {
         viewModelScope.launch {
-            val folder = folderDao.getFolder(folderId)
-            if (folder == null) {
-                _uiState.value = FolderDetailUiState.Error("폴더를 찾을 수 없습니다")
-                return@launch
-            }
-
+            // 폴더 행도 Flow로 관찰해야 이름 변경이 다음 방출 때 되돌아가지 않는다
             combine(
+                folderDao.observeFolder(folderId),
                 folderDao.getFolderItems(folderId),
                 recentLearningDao.getRecentLearnings(100)
-            ) { folderItems, recentLearnings ->
-                Pair(folderItems, recentLearnings)
-            }.collect { (folderItems, recentLearnings) ->
+            ) { folder, folderItems, recentLearnings ->
+                Triple(folder, folderItems, recentLearnings)
+            }.collectLatest { (folder, folderItems, recentLearnings) ->
+                if (folder == null) {
+                    // 삭제 직후(화면이 닫히는 중)에는 오류 화면을 깜빡이지 않는다
+                    if (_uiState.value !is FolderDetailUiState.Success) {
+                        _uiState.value = FolderDetailUiState.Error("폴더를 찾을 수 없습니다")
+                    }
+                    return@collectLatest
+                }
                 val recentLearningsMap = recentLearnings.associateBy { it.sourceId }
 
                 var totalDurationMs = 0L
@@ -219,13 +222,7 @@ class FolderDetailViewModel @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
             )
-            _uiState.update { currentState ->
-                if (currentState is FolderDetailUiState.Success) {
-                    currentState.copy(folder = currentState.folder.copy(name = newName))
-                } else {
-                    currentState
-                }
-            }
+            // observeFolder Flow가 새 이름을 방출하므로 별도 갱신 불필요
         }
     }
 

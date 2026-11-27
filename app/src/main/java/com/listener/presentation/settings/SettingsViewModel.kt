@@ -162,7 +162,8 @@ class SettingsViewModel @Inject constructor(
             transcriptionDao.deleteAllTranscriptions()
             transcriptionDao.deleteAllChunks()
             recentLearningDao.deleteAllRecentLearnings()
-            podcastDao.deleteAllEpisodes()
+            // 에피소드 행은 지우지 않는다: 플레이리스트/폴더 항목이 에피소드를 가리키므로
+            // 지우면 "알 수 없는 에피소드" 유령 항목이 된다. (메타데이터라 용량도 작다)
             recordingDao.deleteAll()
             learningProgressDao.deleteAll()
             chunkSettingsDao.deleteAll()

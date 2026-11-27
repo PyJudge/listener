@@ -45,7 +45,7 @@ fun FolderDetailScreen(
                 SubScreenBar(onBack = onNavigateBack)
                 EmptyState(
                     icon = AppIcons.Folder,
-                    title = "문제가 발생했습니다",
+                    title = "불러오지 못했습니다",
                     description = state.message
                 )
             }
@@ -98,8 +98,8 @@ fun FolderDetailScreen(
                 emptyContent = {
                     EmptyState(
                         icon = AppIcons.Folder,
-                        title = "아직 폴더가 비어 있습니다",
-                        description = "에피소드나 파일을 추가해 보십시오"
+                        title = "폴더가 비어 있습니다",
+                        description = "전사를 마친 에피소드와 파일을 넣을 수 있습니다"
                     )
                 }
             )
@@ -121,7 +121,7 @@ fun FolderDetailScreen(
             if (showDeleteDialog) {
                 ConfirmDestructiveDialog(
                     title = "폴더 삭제",
-                    message = "'${state.folder.name}'을(를) 삭제하시겠습니까? 안에 있는 항목도 모두 삭제됩니다.",
+                    message = "'${state.folder.name}' 폴더와 안에 든 항목을 모두 삭제하시겠습니까?",
                     confirmLabel = "삭제",
                     onDismiss = { showDeleteDialog = false },
                     onConfirm = {
@@ -134,7 +134,7 @@ fun FolderDetailScreen(
             itemToRemove?.let { item ->
                 ConfirmDestructiveDialog(
                     title = "폴더에서 빼기",
-                    message = "'${item.title}'을(를) 폴더에서 빼시겠습니까?",
+                    message = "'${item.title}' 항목을 폴더에서 빼시겠습니까?",
                     confirmLabel = "빼기",
                     onDismiss = { itemToRemove = null },
                     onConfirm = {

@@ -18,6 +18,14 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE id = :id")
     suspend fun getPlaylist(id: Long): PlaylistEntity?
 
+    /** 이름 변경 등 플레이리스트 행 자체의 변경을 관찰 */
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    fun observePlaylist(id: Long): Flow<PlaylistEntity?>
+
+    /** 모든 플레이리스트 항목 관찰 (목록 화면의 개수/진행률 갱신 트리거) */
+    @Query("SELECT * FROM playlist_items ORDER BY playlistId ASC, orderIndex ASC")
+    fun getAllPlaylistItems(): Flow<List<PlaylistItemEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlaylist(playlist: PlaylistEntity): Long
 

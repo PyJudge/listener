@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -57,18 +57,24 @@ class PodcastViewModel @Inject constructor(
         viewModelScope.launch {
             _searchQuery
                 .debounce(300)
-                .filter { it.length >= 2 }
+                .map { it.trim() }
+                // 짧은 검색어도 흘려보내야 "ab" → "a" → "ab" 재입력 시 다시 검색된다
                 .distinctUntilChanged()
                 .collectLatest { query ->
-                    searchPodcasts(query)
+                    if (query.length >= 2) {
+                        searchPodcasts(query)
+                    } else {
+                        _uiState.update { it.copy(searchResults = emptyList(), isSearching = false, error = null) }
+                    }
                 }
         }
     }
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
-        if (query.isEmpty()) {
-            _uiState.update { it.copy(searchResults = emptyList(), isSearching = false) }
+        // 2자 미만은 검색하지 않으므로 이전 결과/오류도 지운다
+        if (query.trim().length < 2) {
+            _uiState.update { it.copy(searchResults = emptyList(), isSearching = false, error = null) }
         }
     }
 
@@ -76,13 +82,18 @@ class PodcastViewModel @Inject constructor(
         _uiState.update { it.copy(isSearching = true, error = null) }
         try {
             val response = iTunesApi.searchPodcasts(term = query)
+            // 응답 사이에 검색어가 바뀌었으면 오래된 결과는 버린다
+            if (_searchQuery.value.trim() != query) return
             _uiState.update {
                 it.copy(
                     searchResults = response.results,
                     isSearching = false
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (_searchQuery.value.trim() != query) return
             _uiState.update {
                 it.copy(
                     error = e.message,
@@ -112,7 +123,8 @@ class PodcastViewModel @Inject constructor(
 
     fun unsubscribe(feedUrl: String) {
         viewModelScope.launch {
-            podcastDao.deleteSubscriptionByFeedUrl(feedUrl)
+            // 플레이리스트/폴더의 참조 항목까지 함께 정리
+            podcastDao.unsubscribeWithCleanup(feedUrl)
         }
     }
 

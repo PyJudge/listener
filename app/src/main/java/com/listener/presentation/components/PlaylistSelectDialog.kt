@@ -54,7 +54,7 @@ fun PlaylistSelectDialog(
             Column {
                 if (playlists.isEmpty()) {
                     Text(
-                        text = "플레이리스트가 없습니다.\n새 플레이리스트를 만들어 보십시오.",
+                        text = "플레이리스트가 없습니다.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -156,7 +156,7 @@ private fun PlaylistItem(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${itemCount}개 항목",
+                text = "${itemCount}개",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

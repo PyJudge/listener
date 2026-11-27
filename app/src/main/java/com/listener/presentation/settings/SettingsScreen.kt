@@ -164,7 +164,7 @@ fun SettingsScreen(
 
             // 고급
             item {
-                Group(title = "고급", footer = "앱을 다시 시작하면 적용됩니다.") {
+                Group(title = "고급", footer = "전처리 건너뛰기는 다음 전사부터 적용됩니다.") {
                     SliderRow(
                         title = "최소 청크 길이",
                         value = settings.minChunkMs / 1000f,
@@ -183,7 +183,7 @@ fun SettingsScreen(
                     GroupDivider()
                     SwitchRow(
                         title = "긴 청크 나누기",
-                        subtitle = "마침표 없이 긴 청크를 쉬는 지점에서 나눕니다",
+                        subtitle = "긴 문장은 쉬는 곳에서 한 번 더 나눕니다",
                         checked = settings.splitLongChunks,
                         onCheckedChange = { viewModel.setSplitLongChunks(it) }
                     )
@@ -201,7 +201,7 @@ fun SettingsScreen(
                     GroupDivider()
                     SwitchRow(
                         title = "전처리 건너뛰기",
-                        subtitle = "작거나 이미 최적화된 파일은 바로 전사합니다",
+                        subtitle = "작은 파일은 압축하지 않고 바로 전사합니다",
                         checked = settings.skipPreprocessingForSmallFiles,
                         onCheckedChange = { viewModel.setSkipPreprocessing(it) }
                     )
@@ -247,7 +247,7 @@ fun SettingsScreen(
     if (uiState.showApiKeyDialog) {
         ApiKeyDialog(
             title = "OpenAI API 키",
-            description = "전사에 쓸 OpenAI API 키를 입력해 주십시오.",
+            description = "OpenAI로 전사할 때 씁니다.",
             hint = null,
             currentKey = settings.openAiApiKey,
             onSave = { viewModel.setApiKey(it) },
@@ -258,7 +258,7 @@ fun SettingsScreen(
     if (uiState.showGroqApiKeyDialog) {
         ApiKeyDialog(
             title = "Groq API 키",
-            description = "빠른 전사에 쓸 Groq API 키를 입력해 주십시오.",
+            description = "Groq로 전사할 때 씁니다.",
             hint = "키는 console.groq.com에서 받을 수 있습니다",
             currentKey = settings.groqApiKey,
             onSave = { viewModel.setGroqApiKey(it) },
@@ -274,7 +274,7 @@ fun SettingsScreen(
             title = { Text("캐시를 비우시겠습니까?") },
             text = {
                 Text(
-                    "캐시된 오디오(${formatSize(uiState.audioCacheSize)})를 모두 삭제합니다. 다운로드한 콘텐츠는 다시 받아야 합니다.",
+                    "받아 둔 오디오(${formatSize(uiState.audioCacheSize)})를 지웁니다. 다시 들으려면 새로 받아야 합니다.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },

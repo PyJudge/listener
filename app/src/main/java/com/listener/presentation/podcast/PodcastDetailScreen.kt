@@ -36,7 +36,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -70,6 +72,7 @@ import com.listener.data.local.db.entity.PodcastEpisodeEntity
 import com.listener.data.local.db.entity.SubscribedPodcastEntity
 import com.listener.presentation.components.ContentBottomSheet
 import com.listener.presentation.components.EmptyState
+import com.listener.presentation.components.ButtonStyle
 import com.listener.presentation.components.ListenerButton
 import com.listener.presentation.components.ListenerCard
 import com.listener.presentation.components.LoadingState
@@ -109,7 +112,7 @@ fun PodcastDetailScreen(
     ) {
         when (val state = uiState) {
             is PodcastDetailUiState.Loading -> {
-                LoadingState(message = "에피소드를 불러오는 중입니다")
+                LoadingState(message = "에피소드 불러오는 중")
             }
 
             is PodcastDetailUiState.Error -> {
@@ -121,17 +124,46 @@ fun PodcastDetailScreen(
 
             is PodcastDetailUiState.Success -> {
                 var selectedEpisode by remember { mutableStateOf<PodcastEpisodeEntity?>(null) }
+                // 미리보기(미구독)에서 학습을 누르면 먼저 구독을 권한다: 전사는 DB의 에피소드 행이 필요하다
+                var pendingLearnEpisode by remember { mutableStateOf<PodcastEpisodeEntity?>(null) }
+                val startLearning: (PodcastEpisodeEntity) -> Unit = { episode ->
+                    if (state.isSubscribed) onNavigateToTranscription(episode.id)
+                    else pendingLearnEpisode = episode
+                }
 
                 SuccessContent(
                     podcast = state.podcast,
                     episodes = state.episodes,
                     isRefreshing = state.isRefreshing,
+                    isSubscribed = state.isSubscribed,
+                    isSubscribing = state.isSubscribing,
                     listState = listState,
                     headerColor = tone,
                     onRefresh = viewModel::refresh,
+                    onSubscribe = { viewModel.subscribe() },
                     onEpisodeClick = { episode -> selectedEpisode = episode },
-                    onStartLearning = { episode -> onNavigateToTranscription(episode.id) }
+                    onStartLearning = startLearning
                 )
+
+                pendingLearnEpisode?.let { episode ->
+                    AlertDialog(
+                        onDismissRequest = { pendingLearnEpisode = null },
+                        title = { Text("구독이 필요합니다") },
+                        text = { Text("'${state.podcast.title}' 팟캐스트를 구독해야 에피소드를 학습할 수 있습니다.") },
+                        confirmButton = {
+                            TextButton(
+                                enabled = !state.isSubscribing,
+                                onClick = {
+                                    pendingLearnEpisode = null
+                                    viewModel.subscribe { onNavigateToTranscription(episode.id) }
+                                }
+                            ) { Text("구독하고 학습") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { pendingLearnEpisode = null }) { Text("닫기") }
+                        }
+                    )
+                }
 
                 selectedEpisode?.let { episode ->
                     ContentBottomSheet(
@@ -145,7 +177,7 @@ fun PodcastDetailScreen(
                         onStartLearning = {
                             // markAsRead는 전사 성공 후에 호출 (API 키 없음 등으로 실패 시 new 유지)
                             selectedEpisode = null
-                            onNavigateToTranscription(episode.id)
+                            startLearning(episode)
                         },
                         onAddToPlaylist = {
                             // TODO: Show playlist select dialog
@@ -163,7 +195,7 @@ fun PodcastDetailScreen(
             showTitle = scrolledPastHeader,
             modifier = Modifier.background(barColor)
         ) {
-            if (uiState is PodcastDetailUiState.Success) {
+            if ((uiState as? PodcastDetailUiState.Success)?.isSubscribed == true) {
                 Box {
                     IconButton(onClick = { showMenu = true }) {
                         Icon(imageVector = AppIcons.MoreVert, contentDescription = "더 보기")
@@ -208,7 +240,10 @@ private fun SuccessContent(
     onRefresh: () -> Unit,
     onEpisodeClick: (PodcastEpisodeEntity) -> Unit,
     onStartLearning: (PodcastEpisodeEntity) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSubscribed: Boolean = true,
+    isSubscribing: Boolean = false,
+    onSubscribe: () -> Unit = {}
 ) {
     PullToRefreshBox(
         // 에피소드가 있을 때만 PullToRefresh 스피너 표시 (첫 로딩 시 스피너 중복 방지)
@@ -227,14 +262,17 @@ private fun SuccessContent(
                     episodeCount = episodes.size,
                     background = headerColor,
                     latestEpisode = episodes.firstOrNull(),
-                    onStartLatest = { episodes.firstOrNull()?.let(onStartLearning) }
+                    onStartLatest = { episodes.firstOrNull()?.let(onStartLearning) },
+                    isSubscribed = isSubscribed,
+                    isSubscribing = isSubscribing,
+                    onSubscribe = onSubscribe
                 )
             }
 
             if (isRefreshing && episodes.isEmpty()) {
                 item(key = "loading") {
                     LoadingState(
-                        message = "에피소드를 불러오는 중입니다",
+                        message = "에피소드 불러오는 중",
                         modifier = Modifier.height(240.dp)
                     )
                 }
@@ -243,7 +281,7 @@ private fun SuccessContent(
                     EmptyState(
                         icon = AppIcons.Podcasts,
                         title = "에피소드 없음",
-                        description = "아래로 당겨 새 에피소드를 확인해 보십시오"
+                        description = "아래로 당기면 새 에피소드를 확인합니다"
                     )
                 }
             } else {
@@ -256,7 +294,7 @@ private fun SuccessContent(
                         MediaRow(
                             title = episode.title,
                             showArtwork = false,
-                            overline = formatDate(episode.pubDate),
+                            overline = episode.pubDate.takeIf { it > 0L }?.let { formatDate(it) },
                             meta = episode.durationMs?.let { formatDuration(it) },
                             isNew = episode.isNew,
                             onClick = { onEpisodeClick(episode) },
@@ -282,7 +320,10 @@ private fun PodcastHeader(
     episodeCount: Int,
     background: Color,
     latestEpisode: PodcastEpisodeEntity?,
-    onStartLatest: () -> Unit
+    onStartLatest: () -> Unit,
+    isSubscribed: Boolean = true,
+    isSubscribing: Boolean = false,
+    onSubscribe: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -303,7 +344,11 @@ private fun PodcastHeader(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "에피소드 ${episodeCount}개 · ${formatDate(podcast.addedAt)} 구독",
+                    text = if (isSubscribed && podcast.addedAt > 0L) {
+                        "에피소드 ${episodeCount}개 · ${formatDate(podcast.addedAt)} 구독"
+                    } else {
+                        "에피소드 ${episodeCount}개"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -315,8 +360,20 @@ private fun PodcastHeader(
             ExpandableText(text = description.replace(Regex("<[^>]*>"), "").trim())
         }
 
-        if (latestEpisode != null) {
+        if (!isSubscribed) {
             Spacer(modifier = Modifier.height(20.dp))
+            ListenerButton(
+                text = if (isSubscribing) "구독하는 중…" else "구독",
+                onClick = onSubscribe,
+                icon = AppIcons.Add,
+                enabled = !isSubscribing,
+                style = if (latestEpisode != null) ButtonStyle.Outline else ButtonStyle.Primary,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (latestEpisode != null) {
+            Spacer(modifier = Modifier.height(if (isSubscribed) 20.dp else 10.dp))
             ListenerButton(
                 text = "최신 회차 학습",
                 onClick = onStartLatest,

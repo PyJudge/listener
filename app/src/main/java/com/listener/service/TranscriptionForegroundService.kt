@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.listener.ListenerApp
 import com.listener.MainActivity
 import com.listener.R
@@ -67,6 +68,12 @@ class TranscriptionForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var transcriptionJob: Job? = null
+    // 완료/오류 후 지연 종료 작업 (새 전사가 시작되면 취소해야 함)
+    @Volatile private var stopJob: Job? = null
+    // 이 서비스가 지금 보호하고 있는 전사의 sourceId
+    private var currentSourceId: String? = null
+    // 가장 최근 start 요청 id (오래된 stop 요청이 새 전사를 끊지 않도록)
+    @Volatile private var lastStartId: Int = 0
     private var wakeLock: PowerManager.WakeLock? = null
     private var notificationManager: NotificationManager? = null
 
@@ -78,7 +85,8 @@ class TranscriptionForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "onStartCommand: action=${intent?.action}")
+        Log.d(TAG, "onStartCommand: action=${intent?.action}, startId=$startId")
+        lastStartId = startId
 
         when (intent?.action) {
             ACTION_START -> {
@@ -116,8 +124,13 @@ class TranscriptionForegroundService : Service() {
     private fun startTranscription(sourceId: String, language: String) {
         Log.i(TAG, "Foreground service started for transcription: sourceId=$sourceId")
 
+        // 이전 전사의 지연 종료가 남아 있으면 취소 (새 전사가 보호 없이 돌지 않도록)
+        stopJob?.cancel()
+        stopJob = null
+        currentSourceId = sourceId
+
         // Start foreground with initial notification
-        startForeground(NOTIFICATION_ID, createNotification("Preparing...", 0))
+        startForeground(NOTIFICATION_ID, createNotification("준비 중...", 0))
 
         // Acquire wake lock to keep CPU running
         acquireWakeLock()
@@ -132,16 +145,27 @@ class TranscriptionForegroundService : Service() {
             transcriptionRepository.transcriptionState.collect { state ->
                 when (state) {
                     is TranscriptionState.InProgress -> {
+                        if (state.sourceId != sourceId) return@collect
                         hasSeenProgress = true
                         val (stepText, progress) = getProgressInfo(state)
                         updateNotification(stepText, progress)
                     }
                     is TranscriptionState.Complete -> {
+                        // 다른 소스(이전 실행)의 완료는 무시
+                        if (state.sourceId != sourceId) {
+                            Log.d(TAG, "Ignoring Complete for other source ${state.sourceId}")
+                            return@collect
+                        }
                         Log.i(TAG, "Transcription complete: ${state.chunkCount} chunks")
                         showCompletionNotification(state.chunkCount)
                         stopSelfDelayed()
                     }
                     is TranscriptionState.Error -> {
+                        // 다른 소스(이전 실행)의 오류는 무시
+                        if (state.sourceId != sourceId) {
+                            Log.d(TAG, "Ignoring Error for other source ${state.sourceId}")
+                            return@collect
+                        }
                         Log.e(TAG, "Transcription error: ${state.message}")
                         showErrorNotification(state.message)
                         stopSelfDelayed()
@@ -151,7 +175,7 @@ class TranscriptionForegroundService : Service() {
                         // Ignore initial Idle state
                         if (hasSeenProgress) {
                             Log.d(TAG, "Transcription cancelled, stopping service")
-                            stopSelfDelayed()
+                            stopSelfDelayed(keepNotification = false)
                         } else {
                             Log.d(TAG, "Initial Idle state, waiting for transcription to start")
                         }
@@ -163,33 +187,50 @@ class TranscriptionForegroundService : Service() {
 
     private fun cancelTranscription() {
         Log.i(TAG, "Cancelling transcription")
+        stopJob?.cancel()
         transcriptionJob?.cancel()
         transcriptionRepository.cancelTranscription()
         releaseWakeLock()
         stopSelf()
     }
 
-    private fun stopSelfDelayed() {
-        serviceScope.launch {
+    /**
+     * @param keepNotification true면 완료/오류 알림을 서비스 종료 후에도 남긴다
+     */
+    private fun stopSelfDelayed(keepNotification: Boolean = true) {
+        stopJob?.cancel()
+        val startIdAtSchedule = lastStartId
+        // onStartCommand와 같은 메인 스레드에서 실행해 새 시작 요청과 경합하지 않게 한다
+        stopJob = serviceScope.launch(Dispatchers.Main) {
             kotlinx.coroutines.delay(1000) // Short delay to ensure notification is shown
+            if (startIdAtSchedule != lastStartId) {
+                // 그 사이 새 전사 시작 요청이 왔으면 서비스를 유지한다
+                Log.d(TAG, "Newer start request arrived, keeping service alive")
+                return@launch
+            }
+            ServiceCompat.stopForeground(
+                this@TranscriptionForegroundService,
+                if (keepNotification) ServiceCompat.STOP_FOREGROUND_DETACH
+                else ServiceCompat.STOP_FOREGROUND_REMOVE
+            )
             releaseWakeLock()
-            stopSelf()
+            stopSelfResult(startIdAtSchedule)
         }
     }
 
     private fun getProgressInfo(state: TranscriptionState.InProgress): Pair<String, Int> {
         return when (state.step) {
             TranscriptionStep.DOWNLOADING -> {
-                "Downloading..." to (state.downloadProgress * 100).toInt()
+                "다운로드 중..." to (state.downloadProgress * 100).toInt()
             }
             TranscriptionStep.PREPROCESSING -> {
-                "Compressing..." to (state.preprocessProgress * 100).toInt()
+                "압축 중..." to (state.preprocessProgress * 100).toInt()
             }
             TranscriptionStep.TRANSCRIBING -> {
-                "Transcribing..." to (state.transcriptionProgress * 100).toInt()
+                "전사 중..." to (state.transcriptionProgress * 100).toInt()
             }
             TranscriptionStep.PROCESSING -> {
-                "Processing..." to 95
+                "청크 만드는 중..." to 95
             }
         }
     }
@@ -233,13 +274,13 @@ class TranscriptionForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Transcription")
+            .setContentTitle("전사")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setProgress(100, progress, progress == 0)
-            .addAction(0, "Cancel", cancelIntent)
+            .addAction(0, "취소", cancelIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
@@ -251,8 +292,8 @@ class TranscriptionForegroundService : Service() {
 
     private fun showCompletionNotification(chunkCount: Int) {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Transcription Complete")
-            .setContentText("$chunkCount chunks created")
+            .setContentTitle("전사 완료")
+            .setContentText("청크 ${chunkCount}개로 나눴습니다")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setAutoCancel(true)
             .build()
@@ -261,7 +302,7 @@ class TranscriptionForegroundService : Service() {
 
     private fun showErrorNotification(message: String) {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Transcription Failed")
+            .setContentTitle("전사 실패")
             .setContentText(message)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setAutoCancel(true)

@@ -56,16 +56,11 @@ class RechunkUseCase @Inject constructor(
             )
         }
 
-        // 5. 녹음 삭제 (필요시)
-        if (hasRecordings) {
-            recordingManager.deleteAllRecordings(sourceId)
-        }
-
-        // 6. 전사 결과 가져오기 (재전사 안 함!)
+        // 5. 전사 결과 가져오기 (재전사 안 함!)
         val whisperResult = transcriptionRepository.getTranscription(sourceId)
-            ?: return RechunkResult.Error("전사 결과를 찾을 수 없습니다")
+            ?: return RechunkResult.Error("전사 결과가 없습니다")
 
-        // 7. 새로운 설정으로 chunk 재계산
+        // 6. 새로운 설정으로 chunk 재계산
         val newChunks = chunkingUseCase.process(
             whisperResult = whisperResult,
             sentenceOnly = newSettings.sentenceOnly,
@@ -73,9 +68,18 @@ class RechunkUseCase @Inject constructor(
             maxChunkMs = newSettings.maxChunkMs
         )
 
-        // 8. 새 chunk 저장
+        // 7. 새 chunk 저장
         transcriptionRepository.saveChunks(sourceId, newChunks)
         transcriptionRepository.saveChunkSettings(sourceId, newSettings)
+
+        // 8. 녹음 정리: 경계(startMs, endMs)가 그대로인 청크의 녹음은 새 인덱스로 옮기고 나머지만 삭제
+        if (hasRecordings) {
+            val newIndexByBounds = newChunks.associate { (it.startMs to it.endMs) to it.orderIndex }
+            val mapping = existingChunks.mapNotNull { old ->
+                newIndexByBounds[old.startMs to old.endMs]?.let { old.orderIndex to it }
+            }.toMap()
+            recordingManager.remapRecordings(sourceId, mapping)
+        }
 
         return RechunkResult.Success(newChunks)
     }

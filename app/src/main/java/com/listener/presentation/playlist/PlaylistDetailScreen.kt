@@ -67,7 +67,7 @@ fun PlaylistDetailScreen(
                 SubScreenBar(onBack = onNavigateBack)
                 EmptyState(
                     icon = AppIcons.PlaylistAdd,
-                    title = "문제가 발생했습니다",
+                    title = "불러오지 못했습니다",
                     description = state.message
                 )
             }
@@ -108,7 +108,7 @@ fun PlaylistDetailScreen(
             if (showDeleteDialog) {
                 ConfirmDestructiveDialog(
                     title = "플레이리스트 삭제",
-                    message = "'${state.playlist.name}'을(를) 삭제하시겠습니까? 되돌릴 수 없습니다.",
+                    message = "'${state.playlist.name}' 플레이리스트를 삭제하시겠습니까? 되돌릴 수 없습니다.",
                     confirmLabel = "삭제",
                     onDismiss = { showDeleteDialog = false },
                     onConfirm = {
@@ -121,7 +121,7 @@ fun PlaylistDetailScreen(
             itemToRemove?.let { item ->
                 ConfirmDestructiveDialog(
                     title = "플레이리스트에서 빼기",
-                    message = "'${item.title}'을(를) 플레이리스트에서 빼시겠습니까? 이 항목의 녹음도 함께 삭제됩니다.",
+                    message = "'${item.title}' 항목을 플레이리스트에서 빼시겠습니까? 이 항목의 녹음도 지워집니다.",
                     confirmLabel = "빼기",
                     onDismiss = { itemToRemove = null },
                     onConfirm = {
@@ -183,7 +183,7 @@ private fun PlaylistDetailContent(
         onPrimary = onResumeClick,
         onBack = onBack,
         menuItems = listOf(
-            RowMenuItem("콘텐츠 추가", AppIcons.PlaylistAdd, onClick = onAddContent),
+            RowMenuItem("항목 추가", AppIcons.PlaylistAdd, onClick = onAddContent),
             RowMenuItem("이름 바꾸기", AppIcons.Edit, onClick = onRename),
             RowMenuItem("플레이리스트 삭제", AppIcons.Delete, destructive = true, onClick = onDelete)
         ),
@@ -200,7 +200,7 @@ private fun PlaylistDetailContent(
             if (state.items.isNotEmpty()) Spacer(modifier = Modifier.width(HeaderActionGap))
             CircleIconButton(
                 icon = AppIcons.PlaylistAdd,
-                contentDescription = "콘텐츠 추가",
+                contentDescription = "항목 추가",
                 onClick = onAddContent,
                 size = 52.dp
             )
@@ -208,9 +208,9 @@ private fun PlaylistDetailContent(
         emptyContent = {
             EmptyState(
                 icon = AppIcons.PlaylistAdd,
-                title = "아직 플레이리스트가 비어 있습니다",
-                description = "에피소드나 파일을 추가해 보십시오",
-                actionLabel = "콘텐츠 추가",
+                title = "플레이리스트가 비어 있습니다",
+                description = "전사를 마친 에피소드와 파일을 넣을 수 있습니다",
+                actionLabel = "항목 추가",
                 onAction = onAddContent
             )
         }
@@ -227,11 +227,11 @@ private fun AddContentDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.extraLarge,
-        title = { Text("콘텐츠 추가", style = MaterialTheme.typography.titleLarge) },
+        title = { Text("항목 추가", style = MaterialTheme.typography.titleLarge) },
         text = {
             if (availableContent.isEmpty()) {
                 Text(
-                    text = "추가할 수 있는 콘텐츠가 없습니다. 먼저 전사해 주십시오.",
+                    text = "추가할 항목이 없습니다. 전사를 마친 에피소드와 파일만 넣을 수 있습니다.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

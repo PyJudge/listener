@@ -331,6 +331,35 @@ class RecordingManager @Inject constructor(
         }
     }
 
+    /**
+     * 청크 재계산 후 녹음 파일 인덱스 옮기기
+     * @param mapping 이전 청크 인덱스 → 새 청크 인덱스 (경계가 그대로인 청크만)
+     * 매핑에 없는 녹음은 다른 문장이 되었으므로 삭제
+     */
+    suspend fun remapRecordings(sourceId: String, mapping: Map<Int, Int>) {
+        withContext(Dispatchers.IO) {
+            val dir = File(context.filesDir, "recordings/$sourceId")
+            val files = dir.listFiles { f -> f.name.startsWith("chunk_") && f.name.endsWith(".m4a") } ?: return@withContext
+            // 1단계: 임시 이름으로 옮겨 인덱스끼리 덮어쓰지 않도록
+            val staged = mutableListOf<Pair<File, Int>>()
+            for (file in files) {
+                val oldIndex = file.name.removePrefix("chunk_").removeSuffix(".m4a").toIntOrNull()
+                val newIndex = oldIndex?.let { mapping[it] }
+                if (newIndex == null) {
+                    file.delete()
+                    continue
+                }
+                val temp = File(dir, "remap_$newIndex.tmp")
+                if (file.renameTo(temp)) staged.add(temp to newIndex) else file.delete()
+            }
+            // 2단계: 최종 이름으로
+            for ((temp, newIndex) in staged) {
+                val target = getRecordingFile(sourceId, newIndex)
+                if (!temp.renameTo(target)) temp.delete()
+            }
+        }
+    }
+
     fun isCurrentlyRecording(): Boolean = isRecording
 
     /** 지금 녹음 중인 파일이 해당 청크의 녹음인지 (일시정지 상태 포함) */

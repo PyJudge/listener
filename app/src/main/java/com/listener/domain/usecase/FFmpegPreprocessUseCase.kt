@@ -8,6 +8,7 @@ import com.arthenica.ffmpegkit.ReturnCode
 import com.arthenica.ffmpegkit.StatisticsCallback
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -180,10 +181,19 @@ class FFmpegPreprocessUseCase @Inject constructor(
 
     /**
      * 25MB 초과 오디오를 청크로 분할
+     *
+     * 싱크 주의: 각 조각의 startOffsetMs는 전사 결과 타임스탬프에 그대로 더해진다.
+     * - "-c copy" + 출력 측 -ss는 패킷 경계로 잘려 실제 시작점이 어긋날 수 있으므로
+     *   입력 측 -ss(정확한 탐색) + 재인코딩으로 조각 시작을 startOffsetMs에 맞춘다
+     * - 마지막 조각은 -t 없이 끝까지 잘라 나눗셈 오차로 꼬리가 빠지지 않게 한다
+     * - 한 조각이라도 실패하면 예외 (일부만 전사되어 에피소드 뒷부분이 조용히 빠지는 것 방지)
      */
     private suspend fun chunkAudio(inputFile: File): List<AudioChunk> = withContext(Dispatchers.IO) {
         val fileSizeMb = inputFile.length() / (1024f * 1024f)
         val durationMs = getAudioDuration(inputFile)
+        if (durationMs <= 0L) {
+            throw Exception("오디오 길이를 알 수 없어 파일을 나누지 못했습니다.")
+        }
 
         // 필요한 청크 수 계산 (청크당 20MB 목표)
         val numChunks = kotlin.math.ceil(fileSizeMb / 20.0).toInt().coerceAtLeast(2)
@@ -195,35 +205,47 @@ class FFmpegPreprocessUseCase @Inject constructor(
         val chunks = mutableListOf<AudioChunk>()
 
         for (i in 0 until numChunks) {
+            ensureActive()
+            val isLast = i == numChunks - 1
             val startMs = i * chunkDurationMs
-            val startSec = startMs / 1000.0
-            val durationSec = chunkDurationMs / 1000.0
+            val partDurationMs = if (isLast) durationMs - startMs else chunkDurationMs
             val outputFile = File(outputDir, "chunk_${i}_${UUID.randomUUID().toString().take(8)}.m4a")
 
             val command = buildString {
+                append("-ss ${formatSeconds(startMs)} ")
                 append("-i \"${inputFile.absolutePath}\" ")
-                append("-ss $startSec ")
-                append("-t $durationSec ")
-                append("-c copy ")
+                if (!isLast) append("-t ${formatSeconds(partDurationMs)} ")
+                append("-vn ")
+                append("-ar $WHISPER_SAMPLE_RATE ")
+                append("-ac 1 ")
+                append("-c:a aac ")
+                append("-b:a $TARGET_BITRATE ")
                 append("-y \"${outputFile.absolutePath}\"")
             }
 
             val session = FFmpegKit.execute(command)
 
-            if (ReturnCode.isSuccess(session.returnCode) && outputFile.exists()) {
+            if (ReturnCode.isSuccess(session.returnCode) && outputFile.exists() && outputFile.length() > 0) {
                 chunks.add(AudioChunk(
                     path = outputFile.absolutePath,
                     startOffsetMs = startMs,
-                    durationMs = chunkDurationMs
+                    durationMs = partDurationMs
                 ))
-                Log.d(TAG, "Created chunk $i: ${outputFile.name}")
+                Log.d(TAG, "Created chunk $i: ${outputFile.name} (start=${startMs}ms, dur=${partDurationMs}ms)")
             } else {
-                Log.w(TAG, "Failed to create chunk $i")
+                Log.e(TAG, "Failed to create chunk $i: ${session.failStackTrace}")
+                chunks.forEach { File(it.path).delete() }
+                outputFile.delete()
+                throw Exception("오디오를 나누지 못했습니다(${i + 1}/$numChunks).")
             }
         }
 
         chunks
     }
+
+    // FFmpeg 시간 인자 (Locale 영향 없이 소수점 '.' 사용)
+    private fun formatSeconds(ms: Long): String =
+        String.format(java.util.Locale.US, "%.3f", ms / 1000.0)
 
     private fun getAudioDuration(file: File): Long {
         return try {

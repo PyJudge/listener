@@ -28,7 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -78,7 +81,21 @@ fun MediaFileScreen(
     ) { uri: Uri? ->
         uri?.let { viewModel.addFile(it) }
     }
-    val openPicker = { filePicker.launch(arrayOf("audio/*")) }
+    val openPicker = {
+        // 파일 선택기를 열 수 없는 기기(문서 제공자 없음)에서도 조용히 실패하지 않게 한다
+        try {
+            filePicker.launch(arrayOf("audio/*"))
+        } catch (e: android.content.ActivityNotFoundException) {
+            viewModel.showError("파일 선택기를 열 수 없습니다")
+        }
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearError()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -96,6 +113,10 @@ fun MediaFileScreen(
             )
         }
 
+        if (uiState.isImporting) {
+            ImportingBanner(name = uiState.importingName, progress = uiState.importProgress)
+        }
+
         Box(modifier = Modifier.weight(1f)) {
             when {
                 uiState.isLoading && uiState.files.isEmpty() -> LoadingState()
@@ -103,7 +124,7 @@ fun MediaFileScreen(
                     EmptyState(
                         icon = AppIcons.AudioFile,
                         title = "미디어 파일 없음",
-                        description = "기기에 있는 오디오 파일을 추가해 듣기 연습을 해 보십시오",
+                        description = "기기에 있는 오디오 파일을 추가하면 문장 단위로 들을 수 있습니다",
                         actionLabel = "파일 추가",
                         onAction = openPicker
                     )
@@ -133,6 +154,10 @@ fun MediaFileScreen(
                     }
                 }
             }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 
@@ -144,7 +169,7 @@ fun MediaFileScreen(
                 swipeResetSignal++
             },
             title = { Text("파일 삭제") },
-            text = { Text("\"${file.displayName}\" 파일을 삭제하시겠습니까?") },
+            text = { Text("\"${file.displayName}\" 파일을 삭제하시겠습니까?\n전사 결과와 플레이리스트·폴더에 넣어 둔 항목도 지워집니다.") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -237,6 +262,31 @@ private fun SwipeToDeleteRow(
         }
     ) {
         content()
+    }
+}
+
+/** 큰 파일은 해시 계산에 시간이 걸리므로 가져오는 동안 진행률을 보여준다. */
+@Composable
+private fun ImportingBanner(name: String?, progress: Float?) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenGutter, vertical = 8.dp)
+    ) {
+        val percent = progress?.let { " · ${(it * 100).toInt()}%" } ?: ""
+        Text(
+            text = (name?.let { "\"$it\" 가져오는 중" } ?: "파일 가져오는 중") + percent,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        if (progress != null) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

@@ -76,11 +76,19 @@ class PlayerViewModelLoadTest {
         Dispatchers.setMain(testDispatcher)
 
         transcriptionRepository = mock()
+        whenever(transcriptionRepository.observeChunks(org.mockito.kotlin.any())).thenReturn(kotlinx.coroutines.flow.emptyFlow())
         playlistDao = mock()
         podcastDao = mock()
         localFileDao = mock()
         recentLearningDao = mock()
         playbackController = mock()
+        kotlinx.coroutines.runBlocking {
+            whenever(playbackController.setContent(
+                org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+                org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+                org.mockito.kotlin.anyOrNull(), org.mockito.kotlin.any(), org.mockito.kotlin.any()
+            )).thenReturn(true)
+        }
         settingsRepository = mock()
 
         whenever(playbackController.playbackState).thenReturn(mockPlaybackState)
@@ -130,7 +138,7 @@ class PlayerViewModelLoadTest {
 
         // Then: Should not reload content (no calls to recentLearningDao or setContent)
         verify(recentLearningDao, never()).getRecentLearning("source1")
-        verify(playbackController, never()).setContent(any(), any(), any(), any(), any(), any(), any())
+        verify(playbackController, never()).setContent(any(), any(), any(), any(), any(), any(), any(), any(), any())
     }
 
     /**
@@ -166,7 +174,8 @@ class PlayerViewModelLoadTest {
             settings = LearningSettings(),
             title = "Recent Episode",
             subtitle = "Test Podcast",
-            artworkUrl = null
+            artworkUrl = null,
+            startChunkIndex = 5
         )
     }
 
@@ -197,7 +206,8 @@ class PlayerViewModelLoadTest {
             settings = LearningSettings(),
             title = "Recent Episode",
             subtitle = "Test Podcast",
-            artworkUrl = null
+            artworkUrl = null,
+            startChunkIndex = 5
         )
     }
 
@@ -273,7 +283,9 @@ class PlayerViewModelLoadTest {
             any(),  // settings may vary
             org.mockito.kotlin.eq("Recent Episode"),
             org.mockito.kotlin.eq("Test Podcast"),
-            org.mockito.kotlin.isNull()
+            org.mockito.kotlin.isNull(),
+            any(),
+            any()
         )
     }
 

@@ -18,6 +18,14 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE id = :id")
     suspend fun getFolder(id: Long): FolderEntity?
 
+    /** 이름 변경 등 폴더 행 자체의 변경을 관찰 */
+    @Query("SELECT * FROM folders WHERE id = :id")
+    fun observeFolder(id: Long): Flow<FolderEntity?>
+
+    /** 모든 폴더 항목 관찰 (목록 화면의 개수/진행률 갱신 트리거) */
+    @Query("SELECT * FROM folder_items ORDER BY folderId ASC, orderIndex ASC")
+    fun getAllFolderItems(): Flow<List<FolderItemEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFolder(folder: FolderEntity): Long
 

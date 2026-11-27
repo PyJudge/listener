@@ -98,6 +98,7 @@ class HomeViewModelFlowTest {
         podcastDao = mock()
         playlistDao = mock()
         transcriptionQueueManager = mock()
+        whenever(playlistDao.getAllPlaylistItems()).thenReturn(flowOf(emptyList()))
     }
 
     @After
@@ -205,8 +206,8 @@ class HomeViewModelFlowTest {
         whenever(podcastDao.getNewEpisodes(any(), any())).thenReturn(flowOf(emptyList()))
         whenever(podcastDao.getAllSubscriptions()).thenReturn(flowOf(emptyList()))
         whenever(playlistDao.getAllPlaylists()).thenReturn(flowOf(mockPlaylists))
-        runBlocking {
-            whenever(playlistDao.getPlaylistItemsList(1L)).thenReturn(
+        whenever(playlistDao.getAllPlaylistItems()).thenReturn(
+            flowOf(
                 listOf(
                     com.listener.data.local.db.entity.PlaylistItemEntity(
                         id = 1, playlistId = 1, sourceId = "s1", sourceType = "PODCAST_EPISODE",
@@ -218,7 +219,7 @@ class HomeViewModelFlowTest {
                     )
                 )
             )
-        }
+        )
 
         // When: ViewModel is created and data is loaded
         val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)

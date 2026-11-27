@@ -81,6 +81,13 @@ fun ListenerBottomBar(
                         navController.popBackStack()
                     }
 
+                    // 이미 선택된 탭을 다시 누르면 그 탭의 루트로 돌아간다
+                    if (selected) {
+                        if (currentDestination?.route == screen.route) return@BottomTab
+                        if (navController.popBackStack(screen.route, inclusive = false)) return@BottomTab
+                        // 루트가 스택에 없으면(다른 탭에서 하위 화면으로 들어온 경우) 아래 일반 이동으로 처리
+                    }
+
                     navController.navigate(screen.route) {
                         popUpTo(navController.graph.startDestinationId) {
                             saveState = true

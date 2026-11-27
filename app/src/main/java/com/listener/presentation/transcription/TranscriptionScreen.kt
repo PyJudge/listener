@@ -80,16 +80,12 @@ fun TranscriptionScreen(
     val isApiKeyError = uiState.step == UiTranscriptionStep.ERROR &&
             uiState.errorMessage?.contains("API 키") == true
 
-    // Navigate when complete (API 키 에러는 자동 뒤로가기 안 함)
-    LaunchedEffect(uiState.step, isApiKeyError) {
+    // Navigate when complete
+    // 에러는 자동으로 닫지 않음: 메시지를 읽고 "다시 시도"/"닫기"를 직접 고를 수 있어야 함
+    LaunchedEffect(uiState.step) {
         if (uiState.step == UiTranscriptionStep.COMPLETE) {
             completeHandled = true
             onTranscriptionComplete()
-        }
-        if (uiState.step == UiTranscriptionStep.ERROR && !isApiKeyError) {
-            // API 키 에러가 아닌 경우에만 자동 뒤로가기
-            delay(3000)
-            onNavigateBack()
         }
     }
 
@@ -169,11 +165,13 @@ private enum class Phase { PROGRESS, ERROR, DONE }
 private data class StepInfo(val label: String, val detail: String)
 
 private val steps = listOf(
-    StepInfo("다운로드", "오디오 파일을 받고 있습니다"),
-    StepInfo("전처리", "전사하기 좋게 압축하고 있습니다"),
-    StepInfo("전사", "오디오 길이에 따라 몇 분 걸릴 수 있습니다"),
-    StepInfo("청크 만들기", "학습 청크를 만들고 있습니다")
+    StepInfo("다운로드", "오디오 파일을 받습니다"),
+    StepInfo("전처리", "전사하기 좋게 압축합니다"),
+    StepInfo("전사", "길이에 따라 몇 분 걸립니다. 진행률은 대략적인 값입니다"),
+    StepInfo("청크 만들기", "문장 단위로 나눕니다")
 )
+
+private const val TRANSCRIBE_STEP_INDEX = 2
 
 private fun activeIndex(step: UiTranscriptionStep): Int = when (step) {
     UiTranscriptionStep.IDLE, UiTranscriptionStep.DOWNLOADING -> 0
@@ -226,7 +224,9 @@ private fun ProgressContent(state: TranscriptionUiState) {
                     index == active -> StepStatus.ACTIVE
                     else -> StepStatus.PENDING
                 },
-                progress = stepProgress(state, index)
+                progress = stepProgress(state, index),
+                // 전사 API는 진행률을 주지 않아 경과 시간 기반 추정치를 표시
+                estimated = index == TRANSCRIBE_STEP_INDEX
             )
         }
     }
@@ -238,7 +238,8 @@ private enum class StepStatus { DONE, ACTIVE, PENDING }
 private fun StepRow(
     info: StepInfo,
     status: StepStatus,
-    progress: Float?
+    progress: Float?,
+    estimated: Boolean = false
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress ?: 0f,
@@ -322,7 +323,8 @@ private fun StepRow(
         }
         if (status == StepStatus.ACTIVE && progress != null) {
             Text(
-                text = "${(animatedProgress * 100).toInt()}%",
+                text = if (estimated) "약 ${(animatedProgress * 100).toInt()}%"
+                else "${(animatedProgress * 100).toInt()}%",
                 style = MaterialTheme.typography.labelLarge.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -379,7 +381,7 @@ private fun ErrorContent(
         Spacer(modifier = Modifier.height(10.dp))
         if (isApiKeyError) {
             ListenerButton(
-                text = "설정으로 이동",
+                text = "설정 열기",
                 onClick = onOpenSettings,
                 icon = AppIcons.Settings,
                 style = ButtonStyle.Secondary,
@@ -422,7 +424,7 @@ private fun CompleteContent(
         }
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "학습 청크 ${chunkCount}개를 만들었습니다",
+            text = "청크 ${chunkCount}개로 나눴습니다",
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center
         )

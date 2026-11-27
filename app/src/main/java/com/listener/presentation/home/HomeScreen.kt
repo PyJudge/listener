@@ -61,6 +61,7 @@ import com.listener.presentation.theme.ListenerTheme
 @Composable
 fun HomeScreen(
     onNavigateToPlayer: (sourceId: String) -> Unit = {},
+    onPlayFromHome: (sourceId: String) -> Unit = onNavigateToPlayer,
     onNavigateToPodcast: () -> Unit = {},
     onNavigateToContinueLearning: () -> Unit = {},
     onNavigateToTranscription: (sourceId: String) -> Unit = {},
@@ -87,8 +88,8 @@ fun HomeScreen(
                     HomeHeader()
                     EmptyState(
                         icon = AppIcons.School,
-                        title = "학습 시작",
-                        description = "팟캐스트를 구독하거나 미디어 파일을 추가해 학습을 시작해 보십시오",
+                        title = "아직 들은 것이 없습니다",
+                        description = "팟캐스트를 구독하거나 오디오 파일을 추가하면 여기서 이어 들을 수 있습니다",
                         actionLabel = "팟캐스트 둘러보기",
                         onAction = onNavigateToPodcast
                     )
@@ -110,6 +111,7 @@ fun HomeScreen(
                             ContinueHeroCard(
                                 learning = hero,
                                 onClick = { onNavigateToPlayer(hero.sourceId) },
+                                onPlay = { onPlayFromHome(hero.sourceId) },
                                 modifier = Modifier
                                     .padding(horizontal = ScreenGutter)
                                     .animateItem()
@@ -167,7 +169,7 @@ fun HomeScreen(
                         item(key = "new-empty") {
                             SectionTitle(title = "새 에피소드")
                             Text(
-                                text = "구독한 팟캐스트의 새 에피소드를 모두 확인했습니다",
+                                text = "새 에피소드가 없습니다",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = ScreenGutter)
@@ -420,6 +422,7 @@ private fun ShowTile(
 private fun ContinueHeroCard(
     learning: RecentLearningEntity,
     onClick: () -> Unit,
+    onPlay: () -> Unit = onClick,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -494,7 +497,9 @@ private fun ContinueHeroCard(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MaterialTheme.colorScheme.primary)
+                    // 재생 아이콘이 화면만 열고 재생은 안 하던 문제 → 누르면 바로 이어서 재생
+                    .clickable(onClick = onPlay),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
