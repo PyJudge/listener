@@ -132,7 +132,7 @@ fun PlaylistDetailScreen(
             itemToRemove?.let { item ->
                 ConfirmDestructiveDialog(
                     title = "플레이리스트에서 빼기",
-                    message = "'${item.title}' 항목을 플레이리스트에서 빼시겠습니까? 이 항목의 녹음도 지워집니다.",
+                    message = "'${item.title}' 항목을 플레이리스트에서 빼시겠습니까?",
                     confirmLabel = "빼기",
                     onDismiss = { itemToRemove = null },
                     onConfirm = {

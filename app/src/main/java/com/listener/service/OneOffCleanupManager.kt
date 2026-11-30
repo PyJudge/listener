@@ -26,8 +26,9 @@ import javax.inject.Singleton
  * 한 번 듣고 마는 항목 정리
  *
  * 플레이리스트·폴더에 넣지 않은 항목은 마지막으로 들은 지 7일이 지나면 오디오와 전사 결과를 지운다.
+ * (녹음은 애초에 보관하지 않음 — 앱을 켤 때 남은 녹음을 모두 지움)
  * - 다시 들으면 날짜가 갱신되므로 계속 듣는 항목은 지워지지 않음
- * - 에피소드/파일 정보, 들은 위치, 내 녹음, 이어서 듣기 목록은 남겨 둠 → 다시 재생하면 알아서 받고 전사함
+ * - 에피소드/파일 정보, 들은 위치, 이어서 듣기 목록은 남겨 둠 → 다시 재생하면 알아서 받고 전사함
  * - 플레이리스트·폴더 항목은 지우지 않음
  */
 @Singleton
@@ -38,6 +39,7 @@ class OneOffCleanupManager @Inject constructor(
     private val recentLearningDao: RecentLearningDao,
     private val transcriptionDao: TranscriptionDao,
     private val chunkSettingsDao: ChunkSettingsDao,
+    private val recordingManager: RecordingManager,
     private val transcriptionRepository: TranscriptionRepository,
     private val playbackController: PlaybackController
 ) {
@@ -62,6 +64,11 @@ class OneOffCleanupManager @Inject constructor(
             playbackController.playbackState.value.sourceId.takeIf { it.isNotEmpty() }?.let { add(it) }
             (transcriptionRepository.transcriptionState.value as? TranscriptionState.InProgress)?.let { add(it.sourceId) }
         }
+        // 녹음은 보관하지 않으므로 지금 듣는 항목 것만 빼고 모두 지움
+        recordingManager.clearRecordings(
+            exceptSourceId = playbackController.playbackState.value.sourceId.ifEmpty { null }
+        )
+
         val lastListened = recentLearningDao.observeAll().first().associate { it.sourceId to it.lastAccessedAt }
 
         var removed = 0

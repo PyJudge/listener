@@ -116,8 +116,26 @@ class RecordingManager @Inject constructor(
         return hasEnough
     }
 
+    /**
+     * 녹음은 바로 다시 들어 보는 용도라 보관하지 않는다 → 임시 저장소(캐시)에 두고
+     * 다른 항목으로 넘어가거나 앱을 다시 켜면 지움
+     */
+    private fun recordingsRoot(): File = File(context.cacheDir, "recordings")
+
+    private fun recordingsDir(sourceId: String): File = File(recordingsRoot(), sourceId)
+
+    /** 녹음 전부 지움 (지금 듣는 항목 것은 남길 수 있음). 예전 버전이 영구 저장소에 둔 녹음도 함께 지움 */
+    suspend fun clearRecordings(exceptSourceId: String? = null) {
+        withContext(Dispatchers.IO) {
+            File(context.filesDir, "recordings").deleteRecursively()
+            recordingsRoot().listFiles()?.forEach { dir ->
+                if (dir.name != exceptSourceId) dir.deleteRecursively()
+            }
+        }
+    }
+
     fun getRecordingFile(sourceId: String, chunkIndex: Int): File {
-        val dir = File(context.filesDir, "recordings/$sourceId")
+        val dir = recordingsDir(sourceId)
         if (!dir.exists()) dir.mkdirs()
         return File(dir, "chunk_$chunkIndex.m4a")
     }
@@ -373,7 +391,7 @@ class RecordingManager @Inject constructor(
 
     suspend fun deleteAllRecordings(sourceId: String): Boolean {
         return withContext(Dispatchers.IO) {
-            val dir = File(context.filesDir, "recordings/$sourceId")
+            val dir = recordingsDir(sourceId)
             dir.deleteRecursively()
         }
     }
@@ -385,7 +403,7 @@ class RecordingManager @Inject constructor(
      */
     suspend fun remapRecordings(sourceId: String, mapping: Map<Int, Int>) {
         withContext(Dispatchers.IO) {
-            val dir = File(context.filesDir, "recordings/$sourceId")
+            val dir = recordingsDir(sourceId)
             val files = dir.listFiles { f -> f.name.startsWith("chunk_") && f.name.endsWith(".m4a") } ?: return@withContext
             // 1단계: 임시 이름으로 옮겨 인덱스끼리 덮어쓰지 않도록
             val staged = mutableListOf<Pair<File, Int>>()

@@ -281,7 +281,11 @@ class PlaybackService : MediaSessionService() {
     ) {
         // 이전 콘텐츠의 Gap 타이머/녹음/청크 끝 감시가 새 콘텐츠에 끼어들지 않도록 정리
         val cleanup = detachPendingOperations()
-        serviceScope.launch { cleanup() }
+        serviceScope.launch {
+            cleanup()
+            // 녹음은 보관하지 않음 — 다른 항목으로 넘어가면 이전 녹음은 지움
+            recordingManager.clearRecordings(exceptSourceId = sourceId)
+        }
         player?.pause()
         stateMachine.stop()
 
