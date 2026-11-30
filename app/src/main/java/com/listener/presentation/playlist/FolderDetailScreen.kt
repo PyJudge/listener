@@ -1,5 +1,7 @@
 package com.listener.presentation.playlist
 
+import com.listener.presentation.components.ItemRef
+import com.listener.presentation.components.rememberItemActions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +53,7 @@ fun FolderDetailScreen(
             }
         }
         is FolderDetailUiState.Success -> {
+            val itemActions = rememberItemActions()
             val artworkUrls = remember(state.items) {
                 state.items.mapNotNull { it.thumbnailUrl }.distinct().take(4)
             }
@@ -90,6 +93,10 @@ fun FolderDetailScreen(
                 onItemClick = { item -> onNavigateToPlayer(item.folderItem.sourceId) },
                 itemMenu = { item ->
                     listOf(
+                        RowMenuItem("재생", AppIcons.PlayArrow) { onNavigateToPlayer(item.folderItem.sourceId) },
+                    ) + itemActions.queueMenuItems(
+                        ItemRef(item.folderItem.sourceId, item.folderItem.sourceType, item.title)
+                    ) + listOf(
                         RowMenuItem("폴더에서 빼기", AppIcons.Delete, destructive = true) { itemToRemove = item }
                     )
                 },

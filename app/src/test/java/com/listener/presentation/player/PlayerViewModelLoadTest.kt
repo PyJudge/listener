@@ -108,7 +108,9 @@ class PlayerViewModelLoadTest {
             localFileDao = localFileDao,
             recentLearningDao = recentLearningDao,
             playbackController = playbackController,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            listeningQueue = com.listener.testutil.testListeningQueue(playlistDao, localFileDao),
+            transcriptionQueueManager = org.mockito.kotlin.mock()
         )
     }
 

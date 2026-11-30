@@ -63,6 +63,9 @@ class PlaybackService : MediaSessionService() {
     @Inject
     lateinit var settingsRepository: com.listener.data.repository.SettingsRepository
 
+    @Inject
+    lateinit var localFileDao: com.listener.data.local.db.dao.LocalFileDao
+
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -305,6 +308,8 @@ class PlaybackService : MediaSessionService() {
                 contentComplete = false  // D1: 새 콘텐츠 로드 시 완료 플래그 리셋
             )
         }
+        // 연 순간부터 '최근에 들은 항목' (홈 맨 위 카드, 7일 정리 기준 날짜 갱신)
+        saveProgress()
 
         // MediaMetadata 포함한 MediaItem 생성 (알림에 제목/아트워크 표시)
         val mediaMetadata = MediaMetadata.Builder()
@@ -730,7 +735,7 @@ class PlaybackService : MediaSessionService() {
                             contentComplete = true  // D1: 콘텐츠 완료 시그널
                         )
                     }
-                    saveProgress()
+                    saveProgress(finished = true)
                     Log.d("PlaybackService", "Content complete for sourceId=$sourceId")
                 }
             }
@@ -969,21 +974,28 @@ class PlaybackService : MediaSessionService() {
         return recordingManager.hasRecordPermission()
     }
 
-    private fun saveProgress() {
+    /** 이어서 학습에 기록할 종류 (미디어 파일을 팟캐스트로 잘못 기록하던 문제) */
+    private suspend fun sourceTypeOf(sourceId: String): String =
+        if (localFileDao.getFile(sourceId) != null) "LOCAL_FILE" else "PODCAST_EPISODE"
+
+    /** @param finished 끝까지 들었으면 true → ✓ 표시 (한 번 붙으면 다시 들어도 유지) */
+    private fun saveProgress(finished: Boolean = false) {
         val state = _playbackState.value
         if (state.sourceId.isEmpty()) return
 
         serviceScope.launch {
+            val wasCompleted = recentLearningDao.getRecentLearning(state.sourceId)?.completed == true
             recentLearningDao.upsertRecentLearning(
                 RecentLearningEntity(
                     sourceId = state.sourceId,
-                    sourceType = "PODCAST_EPISODE",
+                    sourceType = sourceTypeOf(state.sourceId),
                     title = state.title,
                     subtitle = state.subtitle,
                     currentChunkIndex = state.currentChunkIndex,
                     totalChunks = state.totalChunks,
                     thumbnailUrl = state.artworkUrl,
-                    lastAccessedAt = System.currentTimeMillis()
+                    lastAccessedAt = System.currentTimeMillis(),
+                    completed = finished || wasCompleted
                 )
             )
         }
@@ -1004,16 +1016,18 @@ class PlaybackService : MediaSessionService() {
 
         try {
             runBlocking(Dispatchers.IO) {
+                val wasCompleted = recentLearningDao.getRecentLearning(state.sourceId)?.completed == true
                 recentLearningDao.upsertRecentLearning(
                     RecentLearningEntity(
                         sourceId = state.sourceId,
-                        sourceType = "PODCAST_EPISODE",
+                        sourceType = sourceTypeOf(state.sourceId),
                         title = state.title,
                         subtitle = state.subtitle,
                         currentChunkIndex = state.currentChunkIndex,
                         totalChunks = state.totalChunks,
                         thumbnailUrl = state.artworkUrl,
-                        lastAccessedAt = System.currentTimeMillis()
+                        lastAccessedAt = System.currentTimeMillis(),
+                        completed = wasCompleted
                     )
                 )
                 Log.d("PlaybackService", "saveProgressSync: Saved progress - sourceId=${state.sourceId}, chunkIndex=${state.currentChunkIndex}")

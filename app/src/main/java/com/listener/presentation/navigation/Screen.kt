@@ -42,9 +42,11 @@ sealed class Screen(
 
     data object PodcastSearch : Screen(route = "podcast/search")
 
-    data object PodcastDetail : Screen(route = "podcast/{feedUrl}") {
-        fun createRoute(feedUrl: String): String {
-            return "podcast/${URLEncoder.encode(feedUrl, "UTF-8")}"
+    data object PodcastDetail : Screen(route = "podcast/{feedUrl}?episodeId={episodeId}") {
+        /** episodeId를 주면 그 에피소드로 스크롤하고 상세 시트를 띄운다 (플레이어 상단을 눌렀을 때) */
+        fun createRoute(feedUrl: String, episodeId: String? = null): String {
+            val base = "podcast/${URLEncoder.encode(feedUrl, "UTF-8")}"
+            return if (episodeId == null) base else "$base?episodeId=${URLEncoder.encode(episodeId, "UTF-8")}"
         }
 
         fun decodeUrl(encodedUrl: String): String {

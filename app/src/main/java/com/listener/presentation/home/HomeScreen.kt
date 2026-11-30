@@ -1,8 +1,15 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.listener.presentation.home
 
 import com.listener.presentation.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import com.listener.presentation.components.ItemRef
+import com.listener.presentation.components.WithLongPressMenu
+import com.listener.presentation.components.rememberItemActions
+import com.listener.presentation.playlist.RowMenuItem
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +76,20 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val itemActions = rememberItemActions()
+
+    // 이어서 듣기 항목을 길게 눌렀을 때 메뉴
+    fun continueMenu(learning: RecentLearningEntity): List<RowMenuItem> {
+        val ref = ItemRef(learning.sourceId, learning.sourceType, learning.title)
+        return listOf(
+            RowMenuItem("재생", AppIcons.PlayArrow) { onPlayFromHome(learning.sourceId) },
+            RowMenuItem("플레이리스트에 추가", AppIcons.PlaylistAdd) { itemActions.addToPlaylist(ref) },
+            RowMenuItem("이어서 듣기에서 빼기", AppIcons.Delete, destructive = true) {
+                itemActions.removeFromContinue(ref)
+            }
+        )
+    }
+    var confirmClearContinue by remember { mutableStateOf(false) }
 
     // Bottom sheet state
     var selectedEpisode by remember { mutableStateOf<PodcastEpisodeEntity?>(null) }
@@ -104,38 +125,49 @@ fun HomeScreen(
                 ) {
                     item { HomeHeader() }
 
-                    // 이어서 학습: 가장 최근 하나는 아트워크 톤 카드, 나머지는 행
+                    // 이어서 듣기: 가장 최근에 들은 하나는 아트워크 톤 카드, 나머지는 목록 순서대로 행
                     if (uiState.recentLearnings.isNotEmpty()) {
-                        val hero = uiState.recentLearnings.first()
+                        val hero = uiState.recentLearnings.firstOrNull { it.sourceId == uiState.heroSourceId }
+                            ?: uiState.recentLearnings.first()
                         item(key = "hero-${hero.sourceId}") {
-                            ContinueHeroCard(
-                                learning = hero,
-                                onClick = { onNavigateToPlayer(hero.sourceId) },
-                                onPlay = { onPlayFromHome(hero.sourceId) },
+                            WithLongPressMenu(
+                                items = continueMenu(hero),
                                 modifier = Modifier
                                     .padding(horizontal = ScreenGutter)
                                     .animateItem()
-                            )
-                        }
-
-                        val rest = uiState.recentLearnings.drop(1)
-                        if (rest.isNotEmpty()) {
-                            item(key = "continue-title") {
-                                SectionTitle(
-                                    title = "이어서 학습",
-                                    actionLabel = "전체 보기",
-                                    onAction = onNavigateToContinueLearning
+                            ) { onLongClick ->
+                                ContinueHeroCard(
+                                    learning = hero,
+                                    onClick = { onNavigateToPlayer(hero.sourceId) },
+                                    onPlay = { onPlayFromHome(hero.sourceId) },
+                                    onLongClick = onLongClick
                                 )
                             }
+                        }
+
+                        val rest = uiState.recentLearnings.filter { it.sourceId != hero.sourceId }
+                        item(key = "continue-title") {
+                            SectionTitle(
+                                title = "이어서 듣기",
+                                actionLabel = "비우기",
+                                onAction = { confirmClearContinue = true }
+                            )
+                        }
+                        if (rest.isNotEmpty()) {
                             items(
                                 items = rest,
                                 key = { it.sourceId }
                             ) { learning ->
-                                RecentLearningItem(
-                                    learning = learning,
-                                    onClick = { onNavigateToPlayer(learning.sourceId) },
+                                WithLongPressMenu(
+                                    items = continueMenu(learning),
                                     modifier = Modifier.animateItem()
-                                )
+                                ) { onLongClick ->
+                                    RecentLearningItem(
+                                        learning = learning,
+                                        onClick = { onNavigateToPlayer(learning.sourceId) },
+                                        onLongClick = onLongClick
+                                    )
+                                }
                             }
                         }
                     }
@@ -155,13 +187,24 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 items(uiState.newEpisodes, key = { it.id }) { episode ->
-                                    EpisodeTile(
-                                        episode = episode,
-                                        podcastName = uiState.podcastNames[episode.feedUrl],
-                                        artworkUrl = uiState.podcastArtwork[episode.feedUrl],
-                                        onClick = { selectedEpisode = episode },
+                                    val ref = ItemRef(episode.id, "PODCAST_EPISODE", episode.title)
+                                    WithLongPressMenu(
+                                        items = listOf(
+                                            RowMenuItem("재생", AppIcons.PlayArrow) {
+                                                viewModel.markEpisodeAsPlayed(episode.id)
+                                                onNavigateToTranscription(episode.id)
+                                            }
+                                        ) + itemActions.queueMenuItems(ref),
                                         modifier = Modifier.animateItem()
-                                    )
+                                    ) { onLongClick ->
+                                        EpisodeTile(
+                                            episode = episode,
+                                            podcastName = uiState.podcastNames[episode.feedUrl],
+                                            artworkUrl = uiState.podcastArtwork[episode.feedUrl],
+                                            onClick = { selectedEpisode = episode },
+                                            onLongClick = onLongClick
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -206,6 +249,23 @@ fun HomeScreen(
         }
     }
 
+    if (confirmClearContinue) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmClearContinue = false },
+            title = { Text("이어서 듣기를 비울까요?") },
+            text = { Text("목록만 비웁니다. 플레이리스트와 전사한 내용은 그대로 남습니다.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    viewModel.clearContinue()
+                    confirmClearContinue = false
+                }) { Text("비우기") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmClearContinue = false }) { Text("취소") }
+            }
+        )
+    }
+
     // Content Bottom Sheet
     selectedEpisode?.let { episode ->
         ContentBottomSheet(
@@ -226,10 +286,6 @@ fun HomeScreen(
                 showPlaylistDialog = true
                 selectedEpisode = null
             },
-            onAddToQueue = {
-                viewModel.addToTranscriptionQueue(episode.id, "PODCAST_EPISODE")
-                selectedEpisode = null
-            }
         )
     }
 
@@ -345,6 +401,7 @@ private fun EpisodeTile(
     podcastName: String?,
     artworkUrl: String?,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -352,7 +409,7 @@ private fun EpisodeTile(
         modifier = modifier
             .width(156.dp)
             .pressFeedback(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick)
     ) {
         Box {
             Artwork(imageUrl = artworkUrl, size = 156)
@@ -423,12 +480,15 @@ private fun ContinueHeroCard(
     learning: RecentLearningEntity,
     onClick: () -> Unit,
     onPlay: () -> Unit = onClick,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val progress = if (learning.totalChunks > 0) {
-        learning.currentChunkIndex.toFloat() / learning.totalChunks
-    } else 0f
+    val progress = when {
+        learning.completed -> 1f
+        learning.totalChunks > 0 -> learning.currentChunkIndex.toFloat() / learning.totalChunks
+        else -> 0f
+    }
 
     Column(
         modifier = modifier
@@ -436,10 +496,11 @@ private fun ContinueHeroCard(
             .pressFeedback(interactionSource)
             .clip(MaterialTheme.shapes.large)
             .background(artworkTone(learning.thumbnailUrl, base = MaterialTheme.colorScheme.surfaceContainer))
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = onLongClick
             )
             .padding(20.dp)
     ) {
@@ -477,7 +538,12 @@ private fun ContinueHeroCard(
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
+                if (learning.completed || learning.totalChunks == 0) {
+                    Text(
+                        text = if (learning.completed) "✓ 다 들음" else "아직 안 들음",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                } else Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = "${learning.currentChunkIndex + 1}",
                         style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
@@ -517,21 +583,31 @@ private fun ContinueHeroCard(
 private fun RecentLearningItem(
     learning: RecentLearningEntity,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val progress = if (learning.totalChunks > 0) {
-        learning.currentChunkIndex.toFloat() / learning.totalChunks
-    } else 0f
+    val progress = when {
+        learning.completed -> 1f
+        learning.totalChunks > 0 -> learning.currentChunkIndex.toFloat() / learning.totalChunks
+        else -> null
+    }
 
     MediaRow(
-        title = learning.title,
+        title = (if (learning.completed) "✓ " else "") + learning.title,
         artworkUrl = learning.thumbnailUrl,
         meta = buildString {
             if (learning.subtitle.isNotEmpty()) append(learning.subtitle).append(" · ")
-            append("${learning.currentChunkIndex + 1} / ${learning.totalChunks} 청크")
+            append(
+                when {
+                    learning.completed -> "다 들음"
+                    learning.totalChunks == 0 -> "아직 안 들음"
+                    else -> "${learning.currentChunkIndex + 1} / ${learning.totalChunks} 청크"
+                }
+            )
         },
         progress = progress,
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier
     )
 }

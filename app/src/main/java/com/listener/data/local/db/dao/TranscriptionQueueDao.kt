@@ -27,7 +27,7 @@ interface TranscriptionQueueDao {
     @Query("SELECT * FROM transcription_queue WHERE status = :status ORDER BY orderIndex ASC")
     suspend fun getByStatus(status: String): List<TranscriptionQueueEntity>
 
-    @Query("SELECT * FROM transcription_queue WHERE status = 'PENDING' ORDER BY orderIndex ASC LIMIT 1")
+    @Query("SELECT * FROM transcription_queue WHERE status = 'PENDING' ORDER BY priority ASC, orderIndex ASC LIMIT 1")
     suspend fun getNextPending(): TranscriptionQueueEntity?
 
     @Query("SELECT * FROM transcription_queue WHERE status IN ('DOWNLOADING', 'TRANSCRIBING', 'PROCESSING') LIMIT 1")
@@ -82,4 +82,7 @@ interface TranscriptionQueueDao {
 
     @Query("DELETE FROM transcription_queue")
     suspend fun deleteAll()
+
+    @Query("UPDATE transcription_queue SET priority = :priority WHERE id = :id AND priority > :priority")
+    suspend fun raisePriority(id: Long, priority: Int)
 }

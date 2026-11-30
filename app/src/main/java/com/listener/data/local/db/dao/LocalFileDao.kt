@@ -17,6 +17,9 @@ interface LocalFileDao {
     @Query("SELECT * FROM local_audio_files WHERE contentHash = :hash")
     suspend fun getFile(hash: String): LocalAudioFileEntity?
 
+    @Query("SELECT * FROM local_audio_files")
+    suspend fun getAllFilesOnce(): List<LocalAudioFileEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFile(file: LocalAudioFileEntity)
 

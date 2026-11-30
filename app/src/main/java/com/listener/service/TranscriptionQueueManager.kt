@@ -265,10 +265,36 @@ class TranscriptionQueueManager @Inject constructor(
         }
     }
 
-    suspend fun addToQueue(sourceId: String, sourceType: String): Long {
+    /**
+     * 미리 전사할 항목 추가
+     * @param priority 0 지금 재생하려는 것 > 1 이어서 듣기 > 2 플레이리스트 (작을수록 먼저)
+     */
+    suspend fun addToQueue(
+        sourceId: String,
+        sourceType: String,
+        priority: Int = TranscriptionQueueEntity.PRIORITY_PLAYLIST
+    ): Long {
         val id = queueMutex.withLock {
-            // 이미 큐에 있는지 확인
+            // 이미 큐에 있으면 우선순위만 올림 (실패했던 항목은 다시 시도)
             val existing = transcriptionQueueDao.getBySourceId(sourceId)
+            if (existing != null && transcriptionRepository.getChunks(sourceId).isEmpty()) {
+                transcriptionQueueDao.raisePriority(existing.id, priority)
+                if (existing.status == TranscriptionQueueStatus.FAILED.name ||
+                    existing.status == TranscriptionQueueStatus.COMPLETED.name
+                ) {
+                    transcriptionQueueDao.update(
+                        existing.copy(
+                            status = TranscriptionQueueStatus.PENDING.name,
+                            progress = 0f,
+                            errorMessage = null,
+                            priority = minOf(existing.priority, priority)
+                        )
+                    )
+                }
+                Log.d(TAG, "Source $sourceId already in queue (priority=$priority)")
+                processNextItemLocked()
+                return existing.id
+            }
             if (existing != null) {
                 Log.d(TAG, "Source $sourceId already in queue")
                 return existing.id
@@ -290,7 +316,8 @@ class TranscriptionQueueManager @Inject constructor(
                 sourceType = sourceType,
                 title = title,
                 subtitle = subtitle,
-                orderIndex = maxOrderIndex + 1
+                orderIndex = maxOrderIndex + 1,
+                priority = priority
             )
 
             val newId = transcriptionQueueDao.insert(entity)

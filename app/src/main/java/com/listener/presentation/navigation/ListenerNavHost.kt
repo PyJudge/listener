@@ -95,7 +95,8 @@ fun ListenerNavHost(
                     }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
+                    // 학습 시작 = 바로 플레이어로 (전사가 안 됐으면 플레이어에서 준비한 뒤 재생)
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, autoPlay = true)) { launchSingleTop = true }
                 }
             )
         }
@@ -112,7 +113,8 @@ fun ListenerNavHost(
                     navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId)) { launchSingleTop = true }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
+                    // 학습 시작 = 바로 플레이어로 (전사가 안 됐으면 플레이어에서 준비한 뒤 재생)
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, autoPlay = true)) { launchSingleTop = true }
                 }
             )
         }
@@ -129,7 +131,8 @@ fun ListenerNavHost(
                     navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, playlistId)) { launchSingleTop = true }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
+                    // 학습 시작 = 바로 플레이어로 (전사가 안 됐으면 플레이어에서 준비한 뒤 재생)
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, autoPlay = true)) { launchSingleTop = true }
                 }
             )
         }
@@ -146,7 +149,8 @@ fun ListenerNavHost(
                     navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId)) { launchSingleTop = true }
                 },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
+                    // 학습 시작 = 바로 플레이어로 (전사가 안 됐으면 플레이어에서 준비한 뒤 재생)
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, autoPlay = true)) { launchSingleTop = true }
                 }
             )
         }
@@ -171,16 +175,26 @@ fun ListenerNavHost(
 
         composable(
             route = Screen.PodcastDetail.route,
-            arguments = listOf(navArgument("feedUrl") { type = NavType.StringType })
+            arguments = listOf(
+                navArgument("feedUrl") { type = NavType.StringType },
+                navArgument("episodeId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
         ) { backStackEntry ->
             val feedUrl = Screen.PodcastDetail.decodeUrl(
                 backStackEntry.arguments?.getString("feedUrl") ?: ""
             )
             PodcastDetailScreen(
                 feedUrl = feedUrl,
+                focusEpisodeId = backStackEntry.arguments?.getString("episodeId")
+                    ?.let { Screen.PodcastDetail.decodeUrl(it) },
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
+                    // 학습 시작 = 바로 플레이어로 (전사가 안 됐으면 플레이어에서 준비한 뒤 재생)
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, autoPlay = true)) { launchSingleTop = true }
                 }
             )
         }
@@ -188,7 +202,8 @@ fun ListenerNavHost(
         composable(Screen.MediaFile.route) {
             MediaFileScreen(
                 onNavigateToTranscription = { sourceId ->
-                    navController.navigate(Screen.Transcription.createRoute(sourceId)) { launchSingleTop = true }
+                    // 학습 시작 = 바로 플레이어로 (전사가 안 됐으면 플레이어에서 준비한 뒤 재생)
+                    navController.navigate(Screen.FullScreenPlayer.createRoute(sourceId, autoPlay = true)) { launchSingleTop = true }
                 }
             )
         }
@@ -247,6 +262,22 @@ fun ListenerNavHost(
                 sourceId = sourceId,
                 openPlaylistId = playlistId,
                 autoPlay = backStackEntry.arguments?.getBoolean("autoPlay") ?: false,
+                onOpenSource = { destination ->
+                    // 플레이어는 내리고(미니 플레이어로 계속 재생) 원래 화면으로 이동
+                    navController.popBackStack()
+                    when (destination) {
+                        is com.listener.presentation.player.PlayerViewModel.SourceDestination.PodcastEpisode ->
+                            navController.navigate(
+                                Screen.PodcastDetail.createRoute(destination.feedUrl, destination.episodeId)
+                            ) { launchSingleTop = true }
+                        com.listener.presentation.player.PlayerViewModel.SourceDestination.MediaFiles ->
+                            navController.navigate(Screen.MediaFile.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                    }
+                },
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToTranscription = { transcriptionSourceId ->
                     // D2: 전사 미완료 시 TranscriptionScreen으로 이동

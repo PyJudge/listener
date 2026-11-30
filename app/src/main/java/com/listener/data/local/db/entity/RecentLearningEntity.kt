@@ -1,5 +1,6 @@
 package com.listener.data.local.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -18,5 +19,7 @@ data class RecentLearningEntity(
     val currentChunkIndex: Int,
     val totalChunks: Int,
     val thumbnailUrl: String?,
-    val lastAccessedAt: Long
+    val lastAccessedAt: Long,
+    /** 끝까지 들었으면 true (✓ 표시). 다시 처음부터 들어도 남음 */
+    @ColumnInfo(defaultValue = "0") val completed: Boolean = false
 )

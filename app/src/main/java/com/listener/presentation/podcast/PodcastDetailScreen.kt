@@ -1,5 +1,10 @@
 package com.listener.presentation.podcast
 
+import android.widget.Toast
+import com.listener.presentation.components.ItemRef
+import com.listener.presentation.components.WithLongPressMenu
+import com.listener.presentation.components.rememberItemActions
+import com.listener.presentation.playlist.RowMenuItem
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -51,6 +56,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,11 +92,14 @@ import java.util.Locale
 @Composable
 fun PodcastDetailScreen(
     feedUrl: String,
+    focusEpisodeId: String? = null,
     onNavigateBack: () -> Unit = {},
     onNavigateToTranscription: (String) -> Unit = {},
     viewModel: PodcastDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val itemActions = rememberItemActions()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val podcast = (uiState as? PodcastDetailUiState.Success)?.podcast
@@ -124,11 +134,38 @@ fun PodcastDetailScreen(
 
             is PodcastDetailUiState.Success -> {
                 var selectedEpisode by remember { mutableStateOf<PodcastEpisodeEntity?>(null) }
+                // 플레이어 상단에서 넘어왔으면 그 에피소드로 스크롤하고 상세 시트를 띄움 (한 번만)
+                var focusHandled by rememberSaveable(focusEpisodeId) { mutableStateOf(false) }
+                LaunchedEffect(state.episodes, focusEpisodeId) {
+                    if (focusEpisodeId == null || focusHandled) return@LaunchedEffect
+                    val index = state.episodes.indexOfFirst { it.id == focusEpisodeId }
+                    if (index >= 0) {
+                        focusHandled = true
+                        selectedEpisode = state.episodes[index]
+                        // 머리글(팟캐스트 정보)과 "에피소드 N개" 제목 다음부터 에피소드 행
+                        listState.animateScrollToItem(index + 2)
+                    }
+                }
                 // 미리보기(미구독)에서 학습을 누르면 먼저 구독을 권한다: 전사는 DB의 에피소드 행이 필요하다
                 var pendingLearnEpisode by remember { mutableStateOf<PodcastEpisodeEntity?>(null) }
                 val startLearning: (PodcastEpisodeEntity) -> Unit = { episode ->
                     if (state.isSubscribed) onNavigateToTranscription(episode.id)
                     else pendingLearnEpisode = episode
+                }
+                // 플레이리스트·대기열은 DB에 저장된 에피소드만 담을 수 있어 구독한 팟캐스트에서만
+                val addToPlaylist: (PodcastEpisodeEntity) -> Unit = { episode ->
+                    if (state.isSubscribed) {
+                        itemActions.addToPlaylist(ItemRef(episode.id, "PODCAST_EPISODE", episode.title))
+                    } else {
+                        Toast.makeText(context, "구독한 뒤 플레이리스트에 넣을 수 있습니다", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val episodeMenu: (PodcastEpisodeEntity) -> List<RowMenuItem> = { episode ->
+                    val ref = ItemRef(episode.id, "PODCAST_EPISODE", episode.title)
+                    buildList {
+                        add(RowMenuItem("재생", AppIcons.PlayArrow) { startLearning(episode) })
+                        if (state.isSubscribed) addAll(itemActions.queueMenuItems(ref))
+                    }
                 }
 
                 SuccessContent(
@@ -142,7 +179,8 @@ fun PodcastDetailScreen(
                     onRefresh = viewModel::refresh,
                     onSubscribe = { viewModel.subscribe() },
                     onEpisodeClick = { episode -> selectedEpisode = episode },
-                    onStartLearning = startLearning
+                    onStartLearning = startLearning,
+                    episodeMenu = episodeMenu
                 )
 
                 pendingLearnEpisode?.let { episode ->
@@ -180,9 +218,10 @@ fun PodcastDetailScreen(
                             startLearning(episode)
                         },
                         onAddToPlaylist = {
-                            // TODO: Show playlist select dialog
                             selectedEpisode = null
+                            addToPlaylist(episode)
                         },
+
                         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                     )
                 }
@@ -241,6 +280,7 @@ private fun SuccessContent(
     onEpisodeClick: (PodcastEpisodeEntity) -> Unit,
     onStartLearning: (PodcastEpisodeEntity) -> Unit,
     modifier: Modifier = Modifier,
+    episodeMenu: (PodcastEpisodeEntity) -> List<RowMenuItem> = { emptyList() },
     isSubscribed: Boolean = true,
     isSubscribing: Boolean = false,
     onSubscribe: () -> Unit = {}
@@ -291,21 +331,24 @@ private fun SuccessContent(
                 itemsIndexed(episodes, key = { _, it -> it.id }) { index, episode ->
                     Column(modifier = Modifier.animateItem()) {
                         if (index > 0) RowDivider(inset = ScreenGutter)
-                        MediaRow(
-                            title = episode.title,
-                            showArtwork = false,
-                            overline = episode.pubDate.takeIf { it > 0L }?.let { formatDate(it) },
-                            meta = episode.durationMs?.let { formatDuration(it) },
-                            isNew = episode.isNew,
-                            onClick = { onEpisodeClick(episode) },
-                            trailing = {
-                                CircleIconButton(
-                                    icon = AppIcons.PlayArrow,
-                                    contentDescription = "학습 시작",
-                                    onClick = { onStartLearning(episode) }
-                                )
-                            }
-                        )
+                        WithLongPressMenu(items = episodeMenu(episode)) { onLongClick ->
+                            MediaRow(
+                                title = episode.title,
+                                showArtwork = false,
+                                overline = episode.pubDate.takeIf { it > 0L }?.let { formatDate(it) },
+                                meta = episode.durationMs?.let { formatDuration(it) },
+                                isNew = episode.isNew,
+                                onClick = { onEpisodeClick(episode) },
+                                onLongClick = onLongClick,
+                                trailing = {
+                                    CircleIconButton(
+                                        icon = AppIcons.PlayArrow,
+                                        contentDescription = "학습 시작",
+                                        onClick = { onStartLearning(episode) }
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }

@@ -74,7 +74,7 @@ fun TranscriptionQueueScreen(
                 EmptyState(
                     icon = AppIcons.Queue,
                     title = "대기 중인 전사가 없습니다",
-                    description = "에피소드나 파일에서 '대기열'을 누르면 여기에 쌓입니다"
+                    description = "플레이리스트에 넣거나 파일을 추가하면 여기서 미리 전사합니다"
                 )
             }
         } else {

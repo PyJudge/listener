@@ -33,9 +33,14 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var transcriptionRepository: TranscriptionRepository
 
+    @Inject
+    lateinit var oneOffCleanupManager: com.listener.service.OneOffCleanupManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // 플레이리스트에 없는 항목 중 7일 넘게 안 들은 것의 오디오·전사 정리
+        if (savedInstanceState == null) oneOffCleanupManager.runInBackground()
         setContent {
             ListenerTheme {
                 val isRechunking by rechunkOnStartupManager.isRechunking.collectAsStateWithLifecycle()

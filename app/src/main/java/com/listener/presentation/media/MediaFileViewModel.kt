@@ -28,12 +28,16 @@ data class MediaFileUiState(
     /** 파일 가져오는 중(해시 계산) 여부와 진행률. 크기를 모르면 progress = null */
     val isImporting: Boolean = false,
     val importingName: String? = null,
-    val importProgress: Float? = null
+    val importProgress: Float? = null,
+    /** 끝까지 들은 파일 (✓ 표시, 비우기 대상) */
+    val completedIds: Set<String> = emptySet()
 )
 
 @HiltViewModel
 class MediaFileViewModel @Inject constructor(
     private val localFileDao: LocalFileDao,
+    private val recentLearningDao: com.listener.data.local.db.dao.RecentLearningDao,
+    private val listeningQueue: com.listener.data.repository.ListeningQueueRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -42,6 +46,11 @@ class MediaFileViewModel @Inject constructor(
 
     init {
         loadFiles()
+        viewModelScope.launch {
+            recentLearningDao.observeAll().collect { learnings ->
+                _uiState.update { s -> s.copy(completedIds = learnings.filter { it.completed }.map { it.sourceId }.toSet()) }
+            }
+        }
     }
 
     private fun loadFiles() {
@@ -70,8 +79,15 @@ class MediaFileViewModel @Inject constructor(
                 val entity = withContext(Dispatchers.IO) {
                     val (displayName, size) = getFileNameAndSize(uri)
                     _uiState.update { it.copy(importingName = displayName) }
+                    // 진행률: 앞 절반은 파일 확인(해시), 뒤 절반은 앱 저장소로 복사
                     val hash = computeFileHash(uri, size) { progress ->
-                        _uiState.update { it.copy(importProgress = progress) }
+                        _uiState.update { it.copy(importProgress = progress / 2) }
+                    }
+
+                    // 오디오를 앱 저장소에 바로 복사해 둔다
+                    // (원본 접근 권한이 나중에 사라져도 재생·재전사가 되도록. 같은 파일을 다시 추가하면 복구됨)
+                    copyIntoAppStorage(uri, hash, size) { progress ->
+                        _uiState.update { it.copy(importProgress = 0.5f + progress / 2) }
                     }
 
                     LocalAudioFileEntity(
@@ -82,6 +98,7 @@ class MediaFileViewModel @Inject constructor(
                         addedAt = System.currentTimeMillis()
                     )
                 }
+                // 추가만 해 둠 — 전사는 재생하거나 이어서 듣기·플레이리스트에 넣을 때 시작
                 localFileDao.insertFile(entity)
                 _uiState.update {
                     it.copy(
@@ -108,8 +125,58 @@ class MediaFileViewModel @Inject constructor(
         }
     }
 
-    fun deleteFile(hash: String) {
+    private fun copyIntoAppStorage(uri: Uri, hash: String, totalBytes: Long?, onProgress: (Float) -> Unit) {
+        val dir = com.listener.data.repository.TranscriptionRepositoryImpl.audioDir(context)
+        val target = java.io.File(
+            dir, "${com.listener.data.repository.TranscriptionRepositoryImpl.safeFileName(hash)}.mp3"
+        )
+        if (target.exists() && target.length() > 0) return
+        dir.mkdirs()
+        val part = java.io.File(dir, target.name + ".part")
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw java.io.IOException("파일을 열 수 없습니다")
+            input.use { inp ->
+                part.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    var copied = 0L
+                    var lastReported = -1
+                    while (true) {
+                        val n = inp.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        copied += n
+                        if (totalBytes != null && totalBytes > 0) {
+                            val pct = (copied * 100 / totalBytes).toInt()
+                            if (pct != lastReported) {
+                                lastReported = pct
+                                onProgress((copied.toFloat() / totalBytes).coerceAtMost(1f))
+                            }
+                        }
+                    }
+                }
+            }
+            if (!part.renameTo(target)) throw java.io.IOException("파일을 저장하지 못했습니다")
+        } finally {
+            part.delete()
+        }
+    }
+
+    /** 비우기: 끝까지 들은 파일과 그 전사 결과를 지움 */
+    fun clearCompleted() {
         viewModelScope.launch {
+            val targets = _uiState.value.files.map { it.contentHash }.filter { it in _uiState.value.completedIds }
+            targets.forEach { deleteFileNow(it) }
+            _uiState.update { it.copy(error = if (targets.isEmpty()) "다 들은 파일이 없습니다" else "다 들은 파일 ${targets.size}개를 지웠습니다") }
+        }
+    }
+
+    fun deleteFile(hash: String) {
+        viewModelScope.launch { deleteFileNow(hash) }
+    }
+
+    private suspend fun deleteFileNow(hash: String) {
+        run {
             val file = localFileDao.getFile(hash)
             try {
                 // 파일과 이를 가리키는 플레이리스트/폴더 항목, 전사, 청크, 최근 학습을 한 번에 정리
@@ -118,7 +185,15 @@ class MediaFileViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = "파일을 삭제하지 못했습니다") }
-                return@launch
+                return
+            }
+            runCatching { listeningQueue.remove(hash) }
+            // 앱에 복사해 둔 오디오도 지움
+            withContext(Dispatchers.IO) {
+                java.io.File(
+                    com.listener.data.repository.TranscriptionRepositoryImpl.audioDir(context),
+                    "${com.listener.data.repository.TranscriptionRepositoryImpl.safeFileName(hash)}.mp3"
+                ).delete()
             }
             // 더 이상 쓰지 않는 영구 읽기 권한 반납 (실패해도 무시)
             file?.let {

@@ -147,7 +147,9 @@ class PlayerViewModelTest {
             localFileDao = localFileDao,
             recentLearningDao = recentLearningDao,
             playbackController = playbackController,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            listeningQueue = com.listener.testutil.testListeningQueue(playlistDao, localFileDao),
+            transcriptionQueueManager = org.mockito.kotlin.mock()
         )
     }
 
@@ -337,7 +339,7 @@ class PlayerViewModelTest {
         viewModel.loadBySourceId("ep1")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        verify(podcastDao).getEpisode("ep1")
+        verify(podcastDao, org.mockito.kotlin.atLeastOnce()).getEpisode("ep1")
     }
 
     @Test
@@ -476,13 +478,14 @@ class PlayerViewModelTest {
         viewModel.startWithPlaylist(1L, 0)
         testDispatcher.scheduler.advanceUntilIdle()
 
+        // 플레이리스트 재생 → 이어서 듣기가 그 플레이리스트로 바뀜
         viewModel.playlistId.test {
-            assertEquals(1L, awaitItem())
+            assertEquals(PlayerViewModel.LISTENING_QUEUE_ID, awaitItem())
             cancelAndConsumeRemainingEvents()
         }
 
         viewModel.playlistItems.test {
-            assertEquals(testPlaylistItems, awaitItem())
+            assertEquals(testPlaylistItems.map { it.sourceId }, awaitItem().map { it.sourceId })
             cancelAndConsumeRemainingEvents()
         }
     }
@@ -602,9 +605,11 @@ class PlayerViewModelTest {
             cancelAndConsumeRemainingEvents()
         }
 
+        // 멈춰도 이어서 듣기 목록은 남고, 지금 항목만 없어짐
         viewModel.playlistId.test {
-            assertEquals(null, awaitItem())
+            assertEquals(PlayerViewModel.LISTENING_QUEUE_ID, awaitItem())
             cancelAndConsumeRemainingEvents()
         }
+        assertEquals(-1, viewModel.currentPlaylistItemIndex.value)
     }
 }

@@ -35,6 +35,17 @@ class HomeViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var recentLearningDao: RecentLearningDao
+    private val queueDao = com.listener.testutil.FakeListeningQueueDao()
+
+    /** 홈의 이어서 듣기는 이어서 듣기 목록 + 들은 기록으로 만들어짐 */
+    private fun stubLearnings(list: List<com.listener.data.local.db.entity.RecentLearningEntity>) {
+        whenever(recentLearningDao.observeAll()).thenReturn(flowOf(list))
+        queueDao.items.value = list.mapIndexed { i, l ->
+            com.listener.data.local.db.entity.ListeningQueueEntity(
+                id = i + 1L, sourceId = l.sourceId, sourceType = l.sourceType, orderIndex = i, addedAt = 0L
+            )
+        }
+    }
     private lateinit var podcastDao: PodcastDao
     private lateinit var playlistDao: PlaylistDao
     private lateinit var transcriptionQueueManager: TranscriptionQueueManager
@@ -96,7 +107,7 @@ class HomeViewModelTest {
         playlistDao = mock()
         transcriptionQueueManager = mock()
 
-        whenever(recentLearningDao.getRecentLearnings(any())).thenReturn(flowOf(mockRecentLearnings))
+        stubLearnings(mockRecentLearnings)
         whenever(podcastDao.getNewEpisodes(any(), any())).thenReturn(flowOf(mockEpisodes))
         whenever(podcastDao.getAllSubscriptions()).thenReturn(flowOf(mockSubscriptions))
         whenever(playlistDao.getAllPlaylists()).thenReturn(flowOf(mockPlaylists))
@@ -113,7 +124,7 @@ class HomeViewModelTest {
 
     @Test
     fun `initial state is loading`() = runTest {
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
 
         viewModel.uiState.test {
             val initialState = awaitItem()
@@ -124,7 +135,7 @@ class HomeViewModelTest {
 
     @Test
     fun `loads recent learnings successfully`() = runTest {
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -137,7 +148,7 @@ class HomeViewModelTest {
 
     @Test
     fun `loads new episodes successfully`() = runTest {
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -150,7 +161,7 @@ class HomeViewModelTest {
 
     @Test
     fun `hasSubscriptions is true when subscriptions exist`() = runTest {
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -162,7 +173,7 @@ class HomeViewModelTest {
 
     @Test
     fun `showCreatePlaylistDialog updates state`() = runTest {
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.showCreatePlaylistDialog()
@@ -177,7 +188,7 @@ class HomeViewModelTest {
 
     @Test
     fun `dismissCreatePlaylistDialog updates state`() = runTest {
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.showCreatePlaylistDialog()
@@ -197,7 +208,7 @@ class HomeViewModelTest {
     fun `addToPlaylist calls dao with correct parameters`() = runTest {
         whenever(playlistDao.getMaxOrderIndex(any())).thenReturn(2)
 
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.addToPlaylist(
@@ -214,7 +225,7 @@ class HomeViewModelTest {
     fun `createPlaylistAndAddItem creates playlist and adds item`() = runTest {
         whenever(playlistDao.insertPlaylist(any())).thenReturn(1L)
 
-        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.showCreatePlaylistDialog()

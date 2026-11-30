@@ -39,6 +39,17 @@ class HomeViewModelFlowTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var recentLearningDao: RecentLearningDao
+    private val queueDao = com.listener.testutil.FakeListeningQueueDao()
+
+    /** 홈의 이어서 듣기는 이어서 듣기 목록 + 들은 기록으로 만들어짐 */
+    private fun stubLearnings(list: List<com.listener.data.local.db.entity.RecentLearningEntity>) {
+        whenever(recentLearningDao.observeAll()).thenReturn(flowOf(list))
+        queueDao.items.value = list.mapIndexed { i, l ->
+            com.listener.data.local.db.entity.ListeningQueueEntity(
+                id = i + 1L, sourceId = l.sourceId, sourceType = l.sourceType, orderIndex = i, addedAt = 0L
+            )
+        }
+    }
     private lateinit var podcastDao: PodcastDao
     private lateinit var playlistDao: PlaylistDao
     private lateinit var transcriptionQueueManager: TranscriptionQueueManager
@@ -115,7 +126,7 @@ class HomeViewModelFlowTest {
     @Test
     fun `loadData should emit single combined state update`() = runTest {
         // Given: All data sources return data
-        whenever(recentLearningDao.getRecentLearnings(any())).thenReturn(flowOf(mockRecentLearnings))
+        stubLearnings(mockRecentLearnings)
         whenever(podcastDao.getNewEpisodes(any(), any())).thenReturn(flowOf(mockEpisodes))
         whenever(podcastDao.getAllSubscriptions()).thenReturn(flowOf(mockSubscriptions))
         whenever(playlistDao.getAllPlaylists()).thenReturn(flowOf(mockPlaylists))
@@ -124,7 +135,7 @@ class HomeViewModelFlowTest {
         }
 
         // When: ViewModel is created and data is loaded
-        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Then: Final state should have all data populated
@@ -148,13 +159,13 @@ class HomeViewModelFlowTest {
     @Test
     fun `loadData with empty sources should emit proper state`() = runTest {
         // Given: All data sources return empty
-        whenever(recentLearningDao.getRecentLearnings(any())).thenReturn(flowOf(emptyList()))
+        stubLearnings(emptyList())
         whenever(podcastDao.getNewEpisodes(any(), any())).thenReturn(flowOf(emptyList()))
         whenever(podcastDao.getAllSubscriptions()).thenReturn(flowOf(emptyList()))
         whenever(playlistDao.getAllPlaylists()).thenReturn(flowOf(emptyList()))
 
         // When: ViewModel is created and data is loaded
-        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Then: Final state should have empty lists but not be loading
@@ -177,13 +188,13 @@ class HomeViewModelFlowTest {
     @Test
     fun `loadData should build podcast name map from subscriptions`() = runTest {
         // Given: Subscriptions exist
-        whenever(recentLearningDao.getRecentLearnings(any())).thenReturn(flowOf(emptyList()))
+        stubLearnings(emptyList())
         whenever(podcastDao.getNewEpisodes(any(), any())).thenReturn(flowOf(emptyList()))
         whenever(podcastDao.getAllSubscriptions()).thenReturn(flowOf(mockSubscriptions))
         whenever(playlistDao.getAllPlaylists()).thenReturn(flowOf(emptyList()))
 
         // When: ViewModel is created and data is loaded
-        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Then: Podcast name map should be populated
@@ -202,7 +213,7 @@ class HomeViewModelFlowTest {
     @Test
     fun `loadData should calculate playlist item counts`() = runTest {
         // Given: Playlists with items
-        whenever(recentLearningDao.getRecentLearnings(any())).thenReturn(flowOf(emptyList()))
+        stubLearnings(emptyList())
         whenever(podcastDao.getNewEpisodes(any(), any())).thenReturn(flowOf(emptyList()))
         whenever(podcastDao.getAllSubscriptions()).thenReturn(flowOf(emptyList()))
         whenever(playlistDao.getAllPlaylists()).thenReturn(flowOf(mockPlaylists))
@@ -222,7 +233,7 @@ class HomeViewModelFlowTest {
         )
 
         // When: ViewModel is created and data is loaded
-        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager)
+        val viewModel = HomeViewModel(recentLearningDao, podcastDao, playlistDao, transcriptionQueueManager, com.listener.testutil.testListeningQueue(dao = queueDao), org.mockito.kotlin.mock())
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Then: Item count should be 2 for playlist id 1

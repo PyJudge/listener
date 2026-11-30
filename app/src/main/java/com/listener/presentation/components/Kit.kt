@@ -1,9 +1,16 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.listener.presentation.components
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.listener.presentation.playlist.RowMenu
+import com.listener.presentation.playlist.RowMenuItem
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -198,13 +205,19 @@ fun MediaRow(
     isNew: Boolean = false,
     progress: Float? = null,
     onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .pressFeedback(interaction)
             .padding(horizontal = ScreenGutter, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -262,6 +275,36 @@ fun MediaRow(
             Spacer(modifier = Modifier.width(12.dp))
             trailing()
         }
+    }
+}
+
+/**
+ * 길게 누르면 메뉴가 뜨는 영역. content에 넘겨 주는 onLongClick을 행의 길게 누르기에 연결한다.
+ * 메뉴 항목이 없으면 onLongClick은 null (길게 눌러도 아무 일 없음).
+ */
+@Composable
+internal fun WithLongPressMenu(
+    items: List<RowMenuItem>,
+    modifier: Modifier = Modifier,
+    content: @Composable (onLongClick: (() -> Unit)?) -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    Box(modifier = modifier) {
+        content(
+            if (items.isEmpty()) null else {
+                {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showMenu = true
+                }
+            }
+        )
+        RowMenu(
+            expanded = showMenu,
+            onDismiss = { showMenu = false },
+            items = items,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 

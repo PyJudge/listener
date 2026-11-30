@@ -20,7 +20,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class HomeUiState(
+    /** 이어서 듣기 목록 (순서대로). 아직 안 들은 항목은 진행 0으로 채워 둠 */
     val recentLearnings: List<RecentLearningEntity> = emptyList(),
+    /** 큰 카드로 보여줄 항목 (가장 최근에 들은 것) */
+    val heroSourceId: String? = null,
     val newEpisodes: List<PodcastEpisodeEntity> = emptyList(),
     val playlists: List<PlaylistEntity> = emptyList(),
     val playlistItemCounts: Map<Long, Int> = emptyMap(),
@@ -36,8 +39,58 @@ class HomeViewModel @Inject constructor(
     private val recentLearningDao: RecentLearningDao,
     private val podcastDao: PodcastDao,
     private val playlistDao: PlaylistDao,
-    private val transcriptionQueueManager: TranscriptionQueueManager
+    private val transcriptionQueueManager: TranscriptionQueueManager,
+    private val listeningQueue: com.listener.data.repository.ListeningQueueRepository,
+    private val localFileDao: com.listener.data.local.db.dao.LocalFileDao
 ) : ViewModel() {
+
+    /** 이어서 듣기 비우기 (플레이리스트·전사 결과는 그대로) */
+    fun clearContinue() {
+        viewModelScope.launch { listeningQueue.clear() }
+    }
+
+    /** 이어서 듣기 항목마다 제목·진행을 붙임 (들은 기록이 없으면 에피소드/파일 정보로) */
+    private val continueItems = combine(
+        listeningQueue.observe(),
+        recentLearningDao.observeAll(),
+        podcastDao.getAllSubscriptions()
+    ) { queue, learnings, subscriptions ->
+        val bySource = learnings.associateBy { it.sourceId }
+        val artwork = subscriptions.associate { it.feedUrl to it.artworkUrl }
+        queue.mapNotNull { q ->
+            val episode = podcastDao.getEpisode(q.sourceId)
+            bySource[q.sourceId]?.let { saved ->
+                // 예전에 아트워크 없이 저장된 에피소드는 팟캐스트 아트워크로, 예전 영어 문구는 우리말로
+                return@mapNotNull saved.copy(
+                    thumbnailUrl = saved.thumbnailUrl ?: episode?.let { artwork[it.feedUrl] },
+                    subtitle = if (saved.subtitle == "Local file") "미디어 파일" else saved.subtitle
+                )
+            }
+            if (episode != null) {
+                return@mapNotNull RecentLearningEntity(
+                    sourceId = q.sourceId,
+                    sourceType = "PODCAST_EPISODE",
+                    title = episode.title,
+                    subtitle = subscriptions.firstOrNull { it.feedUrl == episode.feedUrl }?.title ?: "",
+                    currentChunkIndex = 0,
+                    totalChunks = 0,
+                    thumbnailUrl = artwork[episode.feedUrl],
+                    lastAccessedAt = 0L
+                )
+            }
+            val file = localFileDao.getFile(q.sourceId) ?: return@mapNotNull null
+            RecentLearningEntity(
+                sourceId = q.sourceId,
+                sourceType = "LOCAL_FILE",
+                title = file.displayName,
+                subtitle = "미디어 파일",
+                currentChunkIndex = 0,
+                totalChunks = 0,
+                thumbnailUrl = null,
+                lastAccessedAt = 0L
+            )
+        }
+    }
 
     fun markEpisodeAsPlayed(episodeId: String) {
         viewModelScope.launch {
@@ -58,7 +111,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             // Combine all data sources into a single state update
             combine(
-                recentLearningDao.getRecentLearnings(5),
+                continueItems,
                 podcastDao.getNewEpisodes(threeDaysAgo, 10),
                 podcastDao.getAllSubscriptions(),
                 playlistDao.getAllPlaylists(),
@@ -77,6 +130,8 @@ class HomeViewModel @Inject constructor(
 
                 HomeUiState(
                     recentLearnings = learnings,
+                    heroSourceId = learnings.filter { it.lastAccessedAt > 0 }
+                        .maxByOrNull { it.lastAccessedAt }?.sourceId ?: learnings.firstOrNull()?.sourceId,
                     newEpisodes = episodes,
                     playlists = playlists,
                     playlistItemCounts = itemCounts,
@@ -103,6 +158,8 @@ class HomeViewModel @Inject constructor(
                 addedAt = System.currentTimeMillis()
             )
             playlistDao.insertPlaylistItem(item)
+            // 플레이리스트에 넣은 항목은 뒤에서 미리 전사
+            transcriptionQueueManager.addToQueue(sourceId, sourceType)
         }
     }
 
@@ -130,6 +187,7 @@ class HomeViewModel @Inject constructor(
                 addedAt = System.currentTimeMillis()
             )
             playlistDao.insertPlaylistItem(item)
+            transcriptionQueueManager.addToQueue(sourceId, sourceType)
             dismissCreatePlaylistDialog()
         }
     }

@@ -150,7 +150,9 @@ class PlayerViewModelPlaylistAutoAdvanceTest {
             localFileDao = localFileDao,
             recentLearningDao = recentLearningDao,
             playbackController = playbackController,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            listeningQueue = com.listener.testutil.testListeningQueue(playlistDao, localFileDao),
+            transcriptionQueueManager = org.mockito.kotlin.mock()
         )
     }
 
@@ -190,7 +192,7 @@ class PlayerViewModelPlaylistAutoAdvanceTest {
         assertEquals(1, viewModel.currentPlaylistItemIndex.value)
 
         // And episode2 should be loaded
-        verify(podcastDao).getEpisode("episode2")
+        verify(podcastDao, org.mockito.kotlin.atLeastOnce()).getEpisode("episode2")
     }
 
     /**
@@ -227,8 +229,8 @@ class PlayerViewModelPlaylistAutoAdvanceTest {
 
         // Then: Should NOT try to load any playlist items
         verify(playlistDao, never()).getPlaylistItemsList(any())
-        // currentPlaylistItemIndex should remain 0 (default)
-        assertEquals(0, viewModel.currentPlaylistItemIndex.value)
+        // 목록에 없는 항목이라 현재 위치 없음
+        assertEquals(-1, viewModel.currentPlaylistItemIndex.value)
     }
 
     /**

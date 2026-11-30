@@ -1,6 +1,9 @@
 package com.listener.presentation.playlist
 
 import androidx.compose.foundation.background
+import com.listener.presentation.components.ItemRef
+import com.listener.presentation.components.WithLongPressMenu
+import com.listener.presentation.components.rememberItemActions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +42,10 @@ fun PlaylistScreen(
     viewModel: PlaylistViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val itemActions = rememberItemActions()
     var playlistToDelete by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var playlistToRename by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var folderToRename by remember { mutableStateOf<FolderEntity?>(null) }
     var folderToDelete by remember { mutableStateOf<FolderEntity?>(null) }
     // 확인 후 목록에서 사라질 때까지 행을 밀린 상태로 둔다
     var deletedKeys by remember { mutableStateOf(setOf<String>()) }
@@ -103,6 +109,8 @@ fun PlaylistScreen(
                         progress = folder.progress,
                         onClick = { onNavigateToFolderDetail(folder.folder.id) },
                         menuItems = listOf(
+                            RowMenuItem("열기", AppIcons.Folder) { onNavigateToFolderDetail(folder.folder.id) },
+                            RowMenuItem("이름 바꾸기", AppIcons.Edit) { folderToRename = folder.folder },
                             RowMenuItem("폴더 삭제", AppIcons.Delete, destructive = true) {
                                 folderToDelete = folder.folder
                             }
@@ -128,6 +136,8 @@ fun PlaylistScreen(
                         progress = playlist.progress,
                         onClick = { onNavigateToPlaylistDetail(playlist.playlist.id) },
                         menuItems = listOf(
+                            RowMenuItem("열기", AppIcons.PlaylistPlay) { onNavigateToPlaylistDetail(playlist.playlist.id) },
+                            RowMenuItem("이름 바꾸기", AppIcons.Edit) { playlistToRename = playlist.playlist },
                             RowMenuItem("플레이리스트 삭제", AppIcons.Delete, destructive = true) {
                                 playlistToDelete = playlist.playlist
                             }
@@ -154,23 +164,58 @@ fun PlaylistScreen(
                 }
             } else {
                 items(uiState.transcribedItems, key = { "transcribed_${it.sourceId}" }) { item ->
-                    MediaRow(
-                        title = item.title,
-                        artworkUrl = item.thumbnailUrl,
-                        overline = if (item.sourceType == "LOCAL_FILE") "로컬 파일" else item.subtitle.ifBlank { null },
-                        meta = item.durationMs?.let { formatPlaylistDuration(it) },
-                        onClick = { onNavigateToPlayer(item.sourceId) },
+                    val ref = ItemRef(item.sourceId, item.sourceType, item.title)
+                    WithLongPressMenu(
+                        items = listOf(RowMenuItem("재생", AppIcons.PlayArrow) { onNavigateToPlayer(item.sourceId) }) +
+                            itemActions.queueMenuItems(ref),
                         modifier = Modifier.animateItem(
                             fadeInSpec = rowTween(),
                             placementSpec = rowTween(),
                             fadeOutSpec = rowTween()
                         )
-                    )
+                    ) { onLongClick ->
+                        MediaRow(
+                            title = item.title,
+                            artworkUrl = item.thumbnailUrl,
+                            overline = if (item.sourceType == "LOCAL_FILE") "로컬 파일" else item.subtitle.ifBlank { null },
+                            meta = item.durationMs?.let { formatPlaylistDuration(it) },
+                            onClick = { onNavigateToPlayer(item.sourceId) },
+                            onLongClick = onLongClick
+                        )
+                    }
                 }
             }
 
             item(key = "bottom") { Spacer(modifier = Modifier.height(100.dp)) }
         }
+    }
+
+    playlistToRename?.let { playlist ->
+        NameDialog(
+            title = "플레이리스트 이름 바꾸기",
+            label = "이름",
+            confirmLabel = "저장",
+            initialName = playlist.name,
+            onConfirm = {
+                viewModel.renamePlaylist(playlist, it)
+                playlistToRename = null
+            },
+            onDismiss = { playlistToRename = null }
+        )
+    }
+
+    folderToRename?.let { folder ->
+        NameDialog(
+            title = "폴더 이름 바꾸기",
+            label = "이름",
+            confirmLabel = "저장",
+            initialName = folder.name,
+            onConfirm = {
+                viewModel.renameFolder(folder, it)
+                folderToRename = null
+            },
+            onDismiss = { folderToRename = null }
+        )
     }
 
     if (uiState.showCreatePlaylistDialog) {

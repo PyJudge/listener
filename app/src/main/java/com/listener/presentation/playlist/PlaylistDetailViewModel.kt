@@ -111,12 +111,13 @@ class PlaylistDetailViewModel @Inject constructor(
                 val detailItems = mutableListOf<PlaylistDetailItem>()
                 for (item in playlistItems) {
                     val learning = recentLearningsMap[item.sourceId]
-                    val itemProgress = if (learning != null && learning.totalChunks > 0) {
+                    val itemProgress = if (learning?.completed == true) 1f else if (learning != null && learning.totalChunks > 0) {
                         learning.currentChunkIndex.toFloat() / learning.totalChunks
                     } else {
                         0f
                     }
-                    val isCompleted = itemProgress >= 1f
+                    // 끝까지 들으면 재생 서비스가 표시해 둔 값 (청크 위치로는 마지막 청크도 1 미만이라 판단 불가)
+                    val isCompleted = learning?.completed == true
                     if (isCompleted) completedCount++
 
                     // Determine if this is the current item (first incomplete)
@@ -221,6 +222,19 @@ class PlaylistDetailViewModel @Inject constructor(
             // C5: Prevent negative orderIndex
             val newIndex = (item.orderIndex - 1).coerceAtLeast(0)
             playlistDao.updateItemOrder(item.id, newIndex)
+        }
+    }
+
+    /** 다 들은 항목 빼기 (플레이리스트에서만 빠지고 전사 결과·들은 기록은 남음) */
+    fun removeCompletedItems(onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val state = _uiState.value as? PlaylistDetailUiState.Success ?: return@launch
+            val done = state.items.filter { it.isCompleted }
+            done.forEach { playlistDao.deletePlaylistItem(it.playlistItem) }
+            playlistDao.getPlaylistItemsList(playlistId).forEachIndexed { index, item ->
+                if (item.orderIndex != index) playlistDao.updateItemOrder(item.id, index)
+            }
+            onDone(done.size)
         }
     }
 

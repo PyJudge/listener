@@ -42,9 +42,10 @@ import com.listener.data.local.db.entity.UserRecordingEntity
         RecentLearningEntity::class,
         FolderEntity::class,
         FolderItemEntity::class,
-        TranscriptionQueueEntity::class
+        TranscriptionQueueEntity::class,
+        com.listener.data.local.db.entity.ListeningQueueEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class ListenerDatabase : RoomDatabase() {
@@ -58,4 +59,5 @@ abstract class ListenerDatabase : RoomDatabase() {
     abstract fun recentLearningDao(): RecentLearningDao
     abstract fun folderDao(): FolderDao
     abstract fun transcriptionQueueDao(): TranscriptionQueueDao
+    abstract fun listeningQueueDao(): com.listener.data.local.db.dao.ListeningQueueDao
 }

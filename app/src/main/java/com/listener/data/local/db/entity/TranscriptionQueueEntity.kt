@@ -1,5 +1,6 @@
 package com.listener.data.local.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -25,5 +26,13 @@ data class TranscriptionQueueEntity(
     val orderIndex: Int,
     val addedAt: Long = System.currentTimeMillis(),
     val startedAt: Long? = null,
-    val completedAt: Long? = null
-)
+    val completedAt: Long? = null,
+    /** 미리 전사 순서: 0 지금 재생하려는 것 > 1 이어서 듣기 > 2 플레이리스트 */
+    @ColumnInfo(defaultValue = "2") val priority: Int = TranscriptionQueueEntity.PRIORITY_PLAYLIST
+) {
+    companion object {
+        const val PRIORITY_NOW = 0
+        const val PRIORITY_QUEUE = 1
+        const val PRIORITY_PLAYLIST = 2
+    }
+}

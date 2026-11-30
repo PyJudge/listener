@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -177,6 +178,9 @@ class RecordingManager @Inject constructor(
                         bluetoothMicRouter.release()
                         false
                     }
+                    // 블루투스 연결을 기다리는 동안 청크 이동·일시정지로 취소됐으면 녹음을 시작하지 않음
+                    // (안 하면 아무도 멈추지 않는 녹음기가 마이크를 계속 잡고 있음)
+                    coroutineContext.ensureActive()
 
                     mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         MediaRecorder(context)
@@ -205,6 +209,14 @@ class RecordingManager @Inject constructor(
                     isRecording = true
                     Log.d(TAG, "startRecording: Started recording to $currentFilePath (bluetooth=$viaBluetooth)")
                     true
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    // 취소는 녹음 실패가 아님 → 정리만 하고 그대로 전달 (실패로 보면 LR 모드로 바뀌어 버림)
+                    mediaRecorder?.release()
+                    mediaRecorder = null
+                    isRecording = false
+                    releaseWakeLockSafely()
+                    releaseBluetoothMic()
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "startRecording: Failed", e)
                     // 에러 발생 시에도 정리

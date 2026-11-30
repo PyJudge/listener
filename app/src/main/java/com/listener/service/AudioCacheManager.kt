@@ -10,7 +10,8 @@ import javax.inject.Singleton
 
 @Singleton
 class AudioCacheManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val localFileDao: com.listener.data.local.db.dao.LocalFileDao
 ) {
     companion object {
         const val MAX_CACHE_SIZE_BYTES = 1L * 1024 * 1024 * 1024 // 1GB
@@ -33,12 +34,20 @@ class AudioCacheManager @Inject constructor(
     private val preprocessedDir: File
         get() = File(context.cacheDir, PREPROCESSED_DIR_NAME)
 
+    /** 캐시 비우기로 지울 수 있는 크기 (직접 추가한 파일의 복사본은 지우지 않으므로 빼고 센다) */
     suspend fun getCacheSize(): Long = withContext(Dispatchers.IO) {
+        val keep = keptFileNames()
         calculateDirSize(cacheDir) +
-        calculateDirSize(downloadsDir) +
-        calculateDirSize(legacyDownloadsDir) +
-        calculateDirSize(preprocessedDir)
+        calculateDirSize(preprocessedDir) +
+        listOf(downloadsDir, legacyDownloadsDir).sumOf { dir ->
+            dir.listFiles()?.filter { it.name !in keep }?.sumOf { if (it.isDirectory) calculateDirSize(it) else it.length() } ?: 0L
+        }
     }
+
+    private suspend fun keptFileNames(): Set<String> =
+        localFileDao.getAllFilesOnce()
+            .map { "${com.listener.data.repository.TranscriptionRepositoryImpl.safeFileName(it.contentHash)}.mp3" }
+            .toSet()
 
     suspend fun getCachedFile(key: String): File? = withContext(Dispatchers.IO) {
         val file = File(cacheDir, key)
@@ -56,16 +65,23 @@ class AudioCacheManager @Inject constructor(
         File(cacheDir, key).delete()
     }
 
+    /**
+     * 오디오 캐시 비우기
+     * - 팟캐스트 오디오(다시 받을 수 있음)와 전처리 파일만 지운다
+     * - 사용자가 추가한 파일의 복사본은 원본 접근 권한이 사라지면 되살릴 수 없으므로 남긴다
+     */
     suspend fun clearCache(): Long = withContext(Dispatchers.IO) {
-        val freedSize = getCacheSize()
-        // Clear all audio-related directories
+        val keep = keptFileNames()
+        val before = getCacheSize()
         cacheDir.deleteRecursively()
-        downloadsDir.deleteRecursively()
-        legacyDownloadsDir.deleteRecursively()
         preprocessedDir.deleteRecursively()
-        // Recreate cache dir
+        listOf(downloadsDir, legacyDownloadsDir).forEach { dir ->
+            dir.listFiles()?.forEach { file ->
+                if (file.name !in keep) file.deleteRecursively()
+            }
+        }
         cacheDir.mkdirs()
-        freedSize
+        before - getCacheSize()
     }
 
     suspend fun ensureCacheSpace(requiredBytes: Long) = withContext(Dispatchers.IO) {

@@ -1,5 +1,7 @@
 package com.listener.presentation.playlist
 
+import com.listener.presentation.components.ItemRef
+import com.listener.presentation.components.rememberItemActions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +50,7 @@ fun PlaylistDetailScreen(
     viewModel: PlaylistDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -78,9 +81,17 @@ fun PlaylistDetailScreen(
                 onBack = onNavigateBack,
                 pendingRemoveKeys = removedKeys + setOfNotNull(itemToRemove?.playlistItem?.id),
                 onResumeClick = {
-                    val firstIncomplete = state.items.firstOrNull { !it.isCompleted }
-                    if (firstIncomplete != null) {
-                        onNavigateToPlayer(firstIncomplete.playlistItem.sourceId)
+                    // 다 들었으면 처음부터
+                    val target = state.items.firstOrNull { !it.isCompleted } ?: state.items.firstOrNull()
+                    if (target != null) onNavigateToPlayer(target.playlistItem.sourceId)
+                },
+                onRemoveCompleted = {
+                    viewModel.removeCompletedItems { count ->
+                        android.widget.Toast.makeText(
+                            context,
+                            if (count == 0) "다 들은 항목이 없습니다" else "다 들은 항목 ${count}개를 뺐습니다",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
                     }
                 },
                 onItemClick = { item -> onNavigateToPlayer(item.playlistItem.sourceId) },
@@ -154,11 +165,13 @@ private fun PlaylistDetailContent(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onRequestRemove: (PlaylistDetailItem) -> Unit,
-    onReorder: (Int, Int) -> Unit
+    onReorder: (Int, Int) -> Unit,
+    onRemoveCompleted: () -> Unit = {}
 ) {
     val artworkUrls = remember(state.items) {
         state.items.mapNotNull { it.thumbnailUrl }.distinct().take(4)
     }
+    val itemActions = rememberItemActions()
     CollectionDetailLayout(
         name = state.playlist.name,
         meta = collectionMeta(state.items.size, state.totalDurationMs),
@@ -184,6 +197,7 @@ private fun PlaylistDetailContent(
         onBack = onBack,
         menuItems = listOf(
             RowMenuItem("항목 추가", AppIcons.PlaylistAdd, onClick = onAddContent),
+            RowMenuItem("다 들은 항목 빼기", AppIcons.Check, onClick = onRemoveCompleted),
             RowMenuItem("이름 바꾸기", AppIcons.Edit, onClick = onRename),
             RowMenuItem("플레이리스트 삭제", AppIcons.Delete, destructive = true, onClick = onDelete)
         ),
@@ -191,6 +205,10 @@ private fun PlaylistDetailContent(
         onItemClick = onItemClick,
         itemMenu = { item ->
             listOf(
+                RowMenuItem("재생", AppIcons.PlayArrow) { onItemClick(item) }
+            ) + itemActions.queueMenuItems(
+                ItemRef(item.playlistItem.sourceId, item.playlistItem.sourceType, item.title)
+            ) + listOf(
                 RowMenuItem("플레이리스트에서 빼기", AppIcons.Delete, destructive = true) { onRequestRemove(item) }
             )
         },

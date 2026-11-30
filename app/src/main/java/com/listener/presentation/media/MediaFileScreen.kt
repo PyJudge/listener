@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.listener.presentation.media
 
 import android.net.Uri
@@ -8,6 +10,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import com.listener.presentation.components.ItemRef
+import com.listener.presentation.components.WithLongPressMenu
+import com.listener.presentation.components.rememberItemActions
+import com.listener.presentation.playlist.RowMenuItem
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,7 +79,9 @@ fun MediaFileScreen(
     viewModel: MediaFileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val itemActions = rememberItemActions()
     var fileToDelete by remember { mutableStateOf<LocalAudioFileEntity?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
     // 삭제 대화상자를 취소하면 밀어 둔 행을 되돌리기 위한 신호
     var swipeResetSignal by remember { mutableStateOf(0) }
 
@@ -104,6 +113,9 @@ fun MediaFileScreen(
     ) {
         // 파일 추가 버튼은 목록 유무와 관계없이 항상 보인다
         ScreenTitle(title = "미디어") {
+            if (uiState.files.any { it.contentHash in uiState.completedIds }) {
+                TextButton(onClick = { confirmClear = true }) { Text("비우기") }
+            }
             CircleIconButton(
                 icon = AppIcons.Add,
                 contentDescription = "파일 추가",
@@ -139,14 +151,23 @@ fun MediaFileScreen(
                             key = { _, file -> file.contentHash }
                         ) { index, file ->
                             Column(modifier = Modifier.animateItem()) {
+                                val ref = ItemRef(file.contentHash, "LOCAL_FILE", file.displayName)
                                 SwipeToDeleteRow(
                                     resetSignal = swipeResetSignal,
                                     onSwiped = { fileToDelete = file }
                                 ) {
-                                    FileRow(
-                                        file = file,
-                                        onClick = { onNavigateToTranscription(file.contentHash) }
-                                    )
+                                    WithLongPressMenu(
+                                        items = listOf(RowMenuItem("재생", AppIcons.PlayArrow) { onNavigateToTranscription(file.contentHash) }) +
+                                            itemActions.queueMenuItems(ref) +
+                                            RowMenuItem("삭제", AppIcons.Delete, destructive = true) { fileToDelete = file }
+                                    ) { onLongClick ->
+                                        FileRow(
+                                            file = file,
+                                            completed = file.contentHash in uiState.completedIds,
+                                            onClick = { onNavigateToTranscription(file.contentHash) },
+                                            onLongClick = onLongClick
+                                        )
+                                    }
                                 }
                                 if (index < uiState.files.lastIndex) RowDivider(inset = ScreenGutter + 74.dp)
                             }
@@ -159,6 +180,25 @@ fun MediaFileScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+
+    if (confirmClear) {
+        val count = uiState.files.count { it.contentHash in uiState.completedIds }
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("다 들은 파일 지우기") },
+            text = { Text("다 들은 파일 ${count}개와 그 전사 결과를 지웁니다.\n플레이리스트·폴더에 넣어 둔 항목도 함께 빠집니다.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearCompleted()
+                        confirmClear = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text("지우기") }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("취소") } }
+        )
     }
 
     // 삭제 확인 대화상자 (스와이프는 여기를 여는 것까지만 한다)
@@ -294,14 +334,16 @@ private fun ImportingBanner(name: String?, progress: Float?) {
 @Composable
 private fun FileRow(
     file: LocalAudioFileEntity,
-    onClick: () -> Unit
+    completed: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick)
             .pressFeedback(interaction)
             .padding(horizontal = ScreenGutter, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -323,14 +365,14 @@ private fun FileRow(
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = file.displayName,
+                text = (if (completed) "✓ " else "") + file.displayName,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = fileMeta(file),
+                text = (if (completed) "다 들음 · " else "") + fileMeta(file),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

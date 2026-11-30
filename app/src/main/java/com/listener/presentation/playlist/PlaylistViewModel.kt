@@ -264,6 +264,20 @@ class PlaylistViewModel @Inject constructor(
         }
     }
 
+    fun renamePlaylist(playlist: PlaylistEntity, name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            playlistDao.updatePlaylist(playlist.copy(name = name, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun renameFolder(folder: FolderEntity, name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            folderDao.updateFolder(folder.copy(name = name))
+        }
+    }
+
     fun deletePlaylist(playlist: PlaylistEntity) {
         viewModelScope.launch {
             playlistDao.deletePlaylist(playlist)

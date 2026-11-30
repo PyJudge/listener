@@ -42,6 +42,9 @@ class BluetoothMicRouter(context: Context) {
         if (active) return true
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) acquireModern() else acquireLegacy()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            release()
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "acquire failed, falling back to phone mic", e)
             release()

@@ -481,7 +481,8 @@ class TranscriptionRepositoryImpl @Inject constructor(
     private suspend fun downloadAudioFile(
         sourceId: String,
         url: String,
-        generation: Long = runGeneration
+        generation: Long = runGeneration,
+        onProgress: ((Float) -> Unit)? = null
     ): File? = withContext(Dispatchers.IO) {
         try {
             Log.d(TAG, "downloadAudioFile: $url")
@@ -519,6 +520,7 @@ class TranscriptionRepositoryImpl @Inject constructor(
                             if (contentLength > 0) {
                                 val progress = downloadedBytes.toFloat() / contentLength
                                 updateDownloadProgress(sourceId, progress, generation)
+                                onProgress?.invoke(progress)
                             }
                         }
                     }
@@ -589,12 +591,22 @@ class TranscriptionRepositoryImpl @Inject constructor(
 
     override suspend fun restoreAudioFile(sourceId: String): String? = withContext(Dispatchers.IO) {
         Log.d(TAG, "restoreAudioFile: $sourceId")
-        val audioFile = when (val audioSource = findAudioSource(sourceId)) {
-            is AudioSource.Remote -> downloadAudioFile(sourceId, audioSource.url)
-            is AudioSource.Local -> getLocalFile(sourceId, audioSource.uri)
-            null -> null
+        AudioRestoreTracker.progress.value = AudioRestoreTracker.Progress(sourceId, null)
+        try {
+            val audioFile = when (val audioSource = findAudioSource(sourceId)) {
+                is AudioSource.Remote -> downloadAudioFile(sourceId, audioSource.url, onProgress = { p ->
+                    AudioRestoreTracker.progress.value = AudioRestoreTracker.Progress(sourceId, p)
+                })
+                is AudioSource.Local -> getLocalFile(sourceId, audioSource.uri)
+                null -> null
+            }
+            audioFile?.takeIf { it.exists() && it.length() > 0 }?.absolutePath
+        } finally {
+            // 다른 항목의 다시 받기 진행률은 건드리지 않음
+            if (AudioRestoreTracker.progress.value?.sourceId == sourceId) {
+                AudioRestoreTracker.progress.value = null
+            }
         }
-        audioFile?.takeIf { it.exists() && it.length() > 0 }?.absolutePath
     }
 
     // 기존 Repository 메서드들

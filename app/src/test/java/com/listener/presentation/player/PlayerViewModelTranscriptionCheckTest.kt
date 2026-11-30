@@ -54,6 +54,16 @@ class PlayerViewModelTranscriptionCheckTest {
     private lateinit var playbackController: PlaybackController
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var playbackStateFlow: MutableStateFlow<PlaybackState>
+    private lateinit var transcriptionStateFlow: MutableStateFlow<com.listener.domain.repository.TranscriptionState>
+
+    /** 전사 안 된 항목: 플레이어가 그 자리에서 전사를 시작하고 준비 중으로 표시해야 함 */
+    private fun assertPreparing(sourceId: String) {
+        org.mockito.kotlin.verify(transcriptionRepository).startTranscription(org.mockito.kotlin.eq(sourceId), org.mockito.kotlin.any())
+        val prep = viewModel.uiState.value.preparing
+        assertEquals(sourceId, prep?.sourceId)
+        assertEquals(null, prep?.error)
+        assertEquals(PlayerNavigationEvent.None, viewModel.navigationEvent.value)
+    }
 
     @Before
     fun setup() {
@@ -75,6 +85,16 @@ class PlayerViewModelTranscriptionCheckTest {
         }
         settingsRepository = mock()
 
+        transcriptionStateFlow = MutableStateFlow(com.listener.domain.repository.TranscriptionState.Idle)
+        whenever(transcriptionRepository.transcriptionState).thenReturn(transcriptionStateFlow)
+        // 실제 저장소처럼 시작하면 바로 진행 중 상태가 됨
+        org.mockito.kotlin.doAnswer { inv ->
+            transcriptionStateFlow.value = com.listener.domain.repository.TranscriptionState.InProgress(
+                inv.getArgument(0), com.listener.domain.repository.TranscriptionStep.DOWNLOADING
+            )
+            null
+        }.whenever(transcriptionRepository).startTranscription(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+
         playbackStateFlow = MutableStateFlow(PlaybackState())
         whenever(playbackController.playbackState).thenReturn(playbackStateFlow)
         whenever(settingsRepository.settings).thenReturn(flowOf(AppSettings()))
@@ -86,7 +106,9 @@ class PlayerViewModelTranscriptionCheckTest {
             localFileDao = localFileDao,
             recentLearningDao = recentLearningDao,
             playbackController = playbackController,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            listeningQueue = com.listener.testutil.testListeningQueue(playlistDao, localFileDao),
+            transcriptionQueueManager = org.mockito.kotlin.mock()
         )
     }
 
@@ -183,7 +205,7 @@ class PlayerViewModelTranscriptionCheckTest {
      * (chunks == 0)
      */
     @Test
-    fun `loadBySourceId with no transcription should emit navigation to transcription`() = runTest {
+    fun `loadBySourceId with no transcription should prepare in player`() = runTest {
         // Given: 전사 미완료 콘텐츠 (chunks 없음)
         val sourceId = "episode-no-transcription"
         val episode = PodcastEpisodeEntity(
@@ -206,20 +228,15 @@ class PlayerViewModelTranscriptionCheckTest {
         viewModel.loadBySourceId(sourceId)
         advanceUntilIdle()
 
-        // Then: TranscriptionScreen으로 네비게이션 이벤트 발행
-        val navEvent = viewModel.navigationEvent.first()
-        assertTrue(
-            "Expected NavigateToTranscription event but got: $navEvent",
-            navEvent is PlayerNavigationEvent.NavigateToTranscription
-        )
-        assertEquals(sourceId, (navEvent as PlayerNavigationEvent.NavigateToTranscription).sourceId)
+        // Then: 전사 화면으로 보내지 않고 플레이어에서 바로 준비
+        assertPreparing(sourceId)
     }
 
     /**
      * RecentLearning에 있지만 청크가 0인 경우 TranscriptionScreen으로 이동.
      */
     @Test
-    fun `loadBySourceId from recent learning with zero chunks should navigate to transcription`() = runTest {
+    fun `loadBySourceId from recent learning with zero chunks should prepare in player`() = runTest {
         // Given: RecentLearning 존재하지만 청크 없음
         val sourceId = "recent-no-chunks"
         val recentLearning = RecentLearningEntity(
@@ -240,16 +257,19 @@ class PlayerViewModelTranscriptionCheckTest {
         viewModel.loadBySourceId(sourceId)
         advanceUntilIdle()
 
-        // Then: TranscriptionScreen으로 이동
-        val navEvent = viewModel.navigationEvent.first()
-        assertTrue(navEvent is PlayerNavigationEvent.NavigateToTranscription)
+        // Then: 에피소드·파일 정보가 없으면 원본이 삭제됐다고 알림 (전사 시도 안 함)
+        val prep = viewModel.uiState.value.preparing
+        assertEquals(sourceId, prep?.sourceId)
+        assertTrue(prep?.error?.contains("삭제") == true)
+        org.mockito.kotlin.verify(transcriptionRepository, org.mockito.kotlin.never())
+            .startTranscription(org.mockito.kotlin.any(), org.mockito.kotlin.any())
     }
 
     /**
      * Podcast에서 찾은 에피소드이지만 청크가 0인 경우 TranscriptionScreen으로 이동.
      */
     @Test
-    fun `loadBySourceId from podcast with zero chunks should navigate to transcription`() = runTest {
+    fun `loadBySourceId from podcast with zero chunks should prepare in player`() = runTest {
         // Given
         val sourceId = "podcast-no-chunks"
         val episode = PodcastEpisodeEntity(
@@ -272,9 +292,20 @@ class PlayerViewModelTranscriptionCheckTest {
         advanceUntilIdle()
 
         // Then
-        val navEvent = viewModel.navigationEvent.first()
-        assertTrue(navEvent is PlayerNavigationEvent.NavigateToTranscription)
-        assertEquals(sourceId, (navEvent as PlayerNavigationEvent.NavigateToTranscription).sourceId)
+        assertPreparing(sourceId)
+
+        // 전사가 끝나면 그 항목을 바로 재생
+        whenever(transcriptionRepository.getChunks(sourceId)).thenReturn(listOf(Chunk(orderIndex = 0, startMs = 0, endMs = 1000, displayText = "Hello.")))
+        whenever(playbackController.getAudioFilePath(sourceId)).thenReturn("/audio.mp3")
+        transcriptionStateFlow.value = com.listener.domain.repository.TranscriptionState.Complete(sourceId, 1)
+        advanceUntilIdle()
+
+        assertEquals(null, viewModel.uiState.value.preparing)
+        org.mockito.kotlin.verify(playbackController).setContent(
+            org.mockito.kotlin.eq(sourceId), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(),
+            org.mockito.kotlin.anyOrNull(), org.mockito.kotlin.any(), org.mockito.kotlin.eq(true)
+        )
     }
 
     // ==================== loadContent 직접 호출 케이스 ====================
@@ -283,7 +314,7 @@ class PlayerViewModelTranscriptionCheckTest {
      * loadContent() 직접 호출 시 청크가 0이면 TranscriptionScreen으로 이동.
      */
     @Test
-    fun `loadContent with zero chunks should emit navigation to transcription`() = runTest {
+    fun `loadContent with zero chunks should prepare in player`() = runTest {
         // Given: 청크 없음
         val sourceId = "direct-load-no-chunks"
         whenever(transcriptionRepository.getChunks(sourceId)).thenReturn(emptyList())
@@ -297,9 +328,8 @@ class PlayerViewModelTranscriptionCheckTest {
         )
         advanceUntilIdle()
 
-        // Then: 전사 화면으로 이동
-        val navEvent = viewModel.navigationEvent.first()
-        assertTrue(navEvent is PlayerNavigationEvent.NavigateToTranscription)
+        // Then: 원본 정보가 없으면 이유를 알려줌
+        assertTrue(viewModel.uiState.value.preparing?.error?.contains("삭제") == true)
     }
 
     /**

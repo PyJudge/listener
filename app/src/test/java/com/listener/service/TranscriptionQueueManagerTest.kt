@@ -198,7 +198,9 @@ class TranscriptionQueueManagerTest {
         override suspend fun getBySourceId(sourceId: String) = bySource(sourceId)
         override suspend fun getByStatus(status: String) = rows.value.filter { it.status == status }
         override suspend fun getNextPending() =
-            rows.value.filter { it.status == "PENDING" }.minByOrNull { it.orderIndex }
+            rows.value.filter { it.status == "PENDING" }.sortedWith(compareBy({ it.priority }, { it.orderIndex })).firstOrNull()
+        override suspend fun raisePriority(id: Long, priority: Int) =
+            mutate(id) { if (it.priority > priority) it.copy(priority = priority) else it }
         override suspend fun getCurrentProcessing() = rows.value.find { it.status in inProgress }
         override suspend fun resetInProgressToPending(): Int {
             val n = rows.value.count { it.status in inProgress }

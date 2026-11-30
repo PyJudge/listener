@@ -114,6 +114,7 @@ fun FullScreenPlayerScreen(
     autoPlay: Boolean = false,
     onNavigateBack: () -> Unit = {},
     onNavigateToTranscription: (String) -> Unit = {},
+    onOpenSource: (PlayerViewModel.SourceDestination) -> Unit = {},
     // 미니 플레이어와 같은 Activity 범위 인스턴스를 써야 플레이리스트/재생 상태가 화면을 닫아도 유지됨
     viewModel: PlayerViewModel = hiltViewModel(LocalContext.current.findActivity())
 ) {
@@ -124,10 +125,12 @@ fun FullScreenPlayerScreen(
     val currentPlaylistItemIndex by viewModel.currentPlaylistItemIndex.collectAsStateWithLifecycle()
     val navigationEvent by viewModel.navigationEvent.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val audioRestore by viewModel.audioRestore.collectAsStateWithLifecycle()
     val appSettings by viewModel.appSettings.collectAsStateWithLifecycle(initialValue = com.listener.data.repository.AppSettings())
 
     // BUG-C3 Fix: Context for Toast
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // 화면 회전 등으로 다시 그려질 때 다시 열면, 플레이리스트에서 넘어간 다음 항목이 처음 항목으로 되돌아감
     // → 이 화면(내비게이션 항목)마다 한 번만 연다
@@ -137,7 +140,7 @@ fun FullScreenPlayerScreen(
         if (sourceId.isNotEmpty() && openedBy != viewModel.instanceKey) {
             openedBy = viewModel.instanceKey
             if (openPlaylistId != null) {
-                viewModel.openFromPlaylist(openPlaylistId, sourceId)
+                viewModel.openFromPlaylist(openPlaylistId, sourceId, autoPlay)
             } else {
                 viewModel.openSingle(sourceId, autoPlay)
             }
@@ -187,6 +190,13 @@ fun FullScreenPlayerScreen(
         uiState.error?.let { error ->
             Toast.makeText(context, error, Toast.LENGTH_LONG).show()
             viewModel.clearError()
+        }
+    }
+
+    LaunchedEffect(uiState.info) {
+        uiState.info?.let { info ->
+            Toast.makeText(context, info, Toast.LENGTH_SHORT).show()
+            viewModel.clearInfo()
         }
     }
 
@@ -253,14 +263,22 @@ fun FullScreenPlayerScreen(
                             .align(Alignment.CenterHorizontally)
                     )
             ModernHeader(
-                title = playbackState.title,
-                artworkUrl = playbackState.artworkUrl,
-                subtitle = playbackState.subtitle,
-                currentChunk = playbackState.currentChunkIndex + 1,
-                totalChunks = playbackState.totalChunks,
+                // 준비 중인 항목이 있으면 그 제목 (소리는 아직 이전 항목이 멈춘 채)
+                title = uiState.preparing?.title ?: playbackState.title,
+                artworkUrl = if (uiState.preparing != null) null else playbackState.artworkUrl,
+                subtitle = when {
+                    uiState.preparing?.error != null -> "재생할 수 없음"
+                    uiState.preparing != null -> "준비 중"
+                    else -> playbackState.subtitle
+                },
+                currentChunk = if (uiState.preparing != null) 0 else playbackState.currentChunkIndex + 1,
+                totalChunks = if (uiState.preparing != null) 0 else playbackState.totalChunks,
                 isBlindMode = isBlindMode,
                 onBlindModeToggle = { isBlindMode = !isBlindMode },
-                onNavigateBack = onNavigateBack
+                onNavigateBack = onNavigateBack,
+                onTitleClick = {
+                    scope.launch { viewModel.currentSourceDestination()?.let(onOpenSource) }
+                }
             )
                 }
             }
@@ -313,6 +331,16 @@ fun FullScreenPlayerScreen(
                     }
                 }
 
+                // 아직 전사 안 된 항목: 여기서 준비한 뒤 바로 재생
+                uiState.preparing?.let { prep ->
+                    PreparingPanel(
+                        preparing = prep,
+                        background = tone,
+                        onRetry = { viewModel.retryPreparing() },
+                        onDismiss = { viewModel.dismissPreparing() }
+                    )
+                }
+
                 // Gradient overlays
                 Box(
                     modifier = Modifier
@@ -335,6 +363,19 @@ fun FullScreenPlayerScreen(
                                 colors = listOf(Color.Transparent, tone)
                             )
                         )
+                )
+            }
+
+            // 오디오를 다시 받는 중이면 진행률 표시 (팟캐스트는 수백 MB라 몇 분 걸릴 수 있음)
+            audioRestore?.let { restore ->
+                Text(
+                    text = "'${restore.title}' " + (restore.fraction?.let { "오디오를 다시 받는 중 ${(it * 100).toInt()}%" }
+                        ?: "오디오를 다시 준비하는 중…"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AccentColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
                 )
             }
 
@@ -396,7 +437,8 @@ private fun ModernHeader(
     totalChunks: Int,
     isBlindMode: Boolean,
     onBlindModeToggle: () -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onTitleClick: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -456,14 +498,14 @@ private fun ModernHeader(
             modifier = Modifier.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
-            // 큰 청크 카운터
+            // 큰 청크 카운터 (청크가 없으면 "–")
             Text(
-                text = "$currentChunk",
+                text = if (totalChunks == 0) "–" else "$currentChunk",
                 style = PlayerTypography.counter,
                 color = Ink
             )
             Text(
-                text = " / $totalChunks",
+                text = if (totalChunks == 0) "" else " / $totalChunks",
                 style = PlayerTypography.counterTotal,
                 color = InkFaint,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -472,8 +514,12 @@ private fun ModernHeader(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // 누르면 이 에피소드가 있는 팟캐스트 화면(또는 미디어 탭)으로
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(onClick = onTitleClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Artwork(imageUrl = artworkUrl, size = 52)
@@ -1046,4 +1092,75 @@ private tailrec fun android.content.Context.findActivity(): androidx.activity.Co
     is androidx.activity.ComponentActivity -> this
     is android.content.ContextWrapper -> baseContext.findActivity()
     else -> error("Activity를 찾을 수 없습니다")
+}
+
+
+@Composable
+private fun PreparingPanel(
+    preparing: PreparingUi,
+    background: Color,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(background)
+            .padding(horizontal = 32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (preparing.error == null) {
+                Text(
+                    text = "처음 듣는 항목이라 준비하고 있습니다",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                val fraction = preparing.fraction
+                if (fraction != null) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = AccentColor
+                    )
+                } else {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = AccentColor
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = preparing.step + (fraction?.let { " ${(it * 100).toInt()}%" } ?: ""),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Ink.copy(alpha = 0.7f)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "끝나면 바로 재생합니다. 화면을 닫아도 계속됩니다.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Ink.copy(alpha = 0.6f)
+                )
+            } else {
+                Text(
+                    text = "재생할 수 없습니다",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = preparing.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink.copy(alpha = 0.8f)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Row {
+                    androidx.compose.material3.TextButton(onClick = onDismiss) { Text("닫기") }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    androidx.compose.material3.TextButton(onClick = onRetry) { Text("다시 시도") }
+                }
+            }
+        }
+    }
 }

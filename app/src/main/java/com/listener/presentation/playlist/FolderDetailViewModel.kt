@@ -85,12 +85,13 @@ class FolderDetailViewModel @Inject constructor(
                 val detailItems = mutableListOf<FolderDetailItem>()
                 for (item in folderItems) {
                     val learning = recentLearningsMap[item.sourceId]
-                    val itemProgress = if (learning != null && learning.totalChunks > 0) {
+                    val itemProgress = if (learning?.completed == true) 1f else if (learning != null && learning.totalChunks > 0) {
                         learning.currentChunkIndex.toFloat() / learning.totalChunks
                     } else {
                         0f
                     }
-                    val isCompleted = itemProgress >= 1f
+                    // 끝까지 들으면 재생 서비스가 표시해 둔 값 (청크 위치로는 마지막 청크도 1 미만이라 판단 불가)
+                    val isCompleted = learning?.completed == true
                     if (isCompleted) completedCount++
 
                     val isCurrent = !isCompleted && !foundCurrent
