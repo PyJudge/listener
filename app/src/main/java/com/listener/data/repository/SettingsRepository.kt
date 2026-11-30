@@ -144,7 +144,7 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setMaxChunkMs(ms: Long) {
         dataStore.edit {
-            it[Keys.MAX_CHUNK_MS] = ms.coerceIn(10000L, 30000L)
+            it[Keys.MAX_CHUNK_MS] = ms.coerceIn(500L, 30000L)
             it[Keys.PENDING_RECHUNK] = true
         }
     }

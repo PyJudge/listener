@@ -736,6 +736,11 @@ class PlayerViewModel @Inject constructor(
      */
     fun openSingle(sourceId: String, autoPlay: Boolean = false) {
         if (sourceId.isEmpty()) return
+        // 미니 플레이어를 키운 경우: 이미 재생 중인 항목이면 할 일 없음 (청크 변경은 관찰 중)
+        val current = playbackController.playbackState.value
+        if (!autoPlay && current.sourceId == sourceId && current.error == null &&
+            _contentMetadata.value.sourceId == sourceId
+        ) return
         viewModelScope.launch {
             if (!listeningQueue.contains(sourceId)) {
                 listeningQueue.playNow(

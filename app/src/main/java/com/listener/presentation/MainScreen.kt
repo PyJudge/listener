@@ -60,7 +60,10 @@ fun MainScreen(
                 AnimatedVisibility(
                     visible = showMiniPlayer,
                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                    // 전체 플레이어로 커질 때는 바로 숨김 — 같이 미끄러져 내려가면 아래 여백이 매 프레임 바뀌어
+                    // 올라오는 플레이어 화면이 계속 다시 배치되며 버벅임
+                    exit = if (isFullScreenPlayer) androidx.compose.animation.ExitTransition.None
+                    else slideOutVertically(targetOffsetY = { it }) + fadeOut()
                 ) {
                     MiniPlayer(
                         state = playbackState,

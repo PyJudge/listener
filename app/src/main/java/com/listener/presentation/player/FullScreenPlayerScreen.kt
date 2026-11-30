@@ -201,15 +201,19 @@ fun FullScreenPlayerScreen(
     }
 
     // Auto-scroll to current chunk (청크 변경, 일시정지, 또는 숨김 모드 전환 시)
+    // 화면이 막 열릴 때는 애니메이션 없이 바로 그 자리로 (올라오는 동안 스크롤까지 움직이면 버벅임)
+    var scrolledOnce by remember { mutableStateOf(false) }
     LaunchedEffect(playbackState.currentChunkIndex, playbackState.isPlaying, isBlindMode) {
         if (chunks.isNotEmpty() && playbackState.currentChunkIndex >= 0) {
             val layoutInfo = listState.layoutInfo
             val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
             val targetOffset = -(viewportHeight / 3)
-            listState.animateScrollToItem(
-                index = playbackState.currentChunkIndex,
-                scrollOffset = targetOffset
-            )
+            if (scrolledOnce) {
+                listState.animateScrollToItem(index = playbackState.currentChunkIndex, scrollOffset = targetOffset)
+            } else {
+                listState.scrollToItem(index = playbackState.currentChunkIndex, scrollOffset = targetOffset)
+                scrolledOnce = true
+            }
         }
     }
 

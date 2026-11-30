@@ -104,7 +104,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setMinChunkDuration(seconds: Float) {
         viewModelScope.launch {
-            settingsRepository.setMinChunkMs((seconds * 10).roundToInt() * 100L)
+            val min = (seconds * 10).roundToInt() * 100L
+            settingsRepository.setMinChunkMs(min)
+            // 최대 길이는 최소 길이보다 짧을 수 없음 → 최소를 그 위로 올리면 최대도 같이 올림
+            if (uiState.value.settings.maxChunkMs < min) settingsRepository.setMaxChunkMs(min)
         }
     }
 
@@ -122,7 +125,9 @@ class SettingsViewModel @Inject constructor(
 
     fun setMaxChunkDuration(seconds: Float) {
         viewModelScope.launch {
-            settingsRepository.setMaxChunkMs(seconds.roundToInt() * 1000L)
+            // 0.1초 단위로 저장 (슬라이더는 최소 길이부터 0.5초씩)
+            val max = (seconds * 10).roundToInt() * 100L
+            settingsRepository.setMaxChunkMs(maxOf(max, uiState.value.settings.minChunkMs))
         }
     }
 

@@ -198,10 +198,12 @@ fun SettingsScreen(
                         GroupDivider()
                         SliderRow(
                             title = "최대 청크 길이",
-                            value = settings.maxChunkMs / 1000f,
-                            valueRange = 10f..30f,
-                            steps = 19,
-                            valueLabel = "${settings.maxChunkMs / 1000}초",
+                            // 최소 길이보다 짧게 보이지 않도록
+                            value = maxOf(settings.maxChunkMs, settings.minChunkMs) / 1000f,
+                            // 최소 청크 길이가 최대 길이의 하한
+                            valueRange = (settings.minChunkMs / 1000f)..30f,
+                            steps = (((30f - settings.minChunkMs / 1000f) / 0.5f).toInt() - 1).coerceAtLeast(0),
+                            valueLabel = secondsLabel(maxOf(settings.maxChunkMs, settings.minChunkMs)),
                             onValueChange = { viewModel.setMaxChunkDuration(it) }
                         )
                     }
@@ -415,6 +417,11 @@ private fun SliderRow(
         extra?.invoke()
     }
 }
+
+/** 초 단위 표시: "12초" / "12.5초" */
+private fun secondsLabel(ms: Long): String =
+    if (ms % 1000 == 0L) "${ms / 1000}초" else "%.1f초".format(ms / 1000.0)
+
 
 /** 얇은 커스텀 슬라이더. 스냅: start + round((v - start) / step) * step. */
 @Composable
