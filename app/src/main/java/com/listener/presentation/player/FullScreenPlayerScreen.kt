@@ -56,6 +56,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -341,7 +342,7 @@ fun FullScreenPlayerScreen(
             ModernSeekBar(
                 currentIndex = playbackState.currentChunkIndex,
                 totalCount = playbackState.totalChunks,
-                onSeek = { viewModel.seekToChunk(it) },
+                onSeek = { viewModel.jumpToChunk(it) },
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
 
@@ -643,16 +644,43 @@ private fun ModernSeekBar(
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(0f) }
     var trackWidth by remember { mutableFloatStateOf(0f) }
+    // 손을 뗀 뒤 실제로 그 청크로 옮겨질 때까지 막대를 그 자리에 둠 (안 하면 원래 위치로 튀었다 돌아옴)
+    var pendingIndex by remember { mutableStateOf<Int?>(null) }
+    // 처음 그릴 때 값에 묶이지 않도록 (재분절로 청크 수가 바뀌어도 맞는 위치로 이동)
+    val latestTotal by rememberUpdatedState(totalCount)
+    val latestOnSeek by rememberUpdatedState(onSeek)
 
-    val progress = if (isDragging) {
-        dragProgress
-    } else {
-        if (totalCount > 1) currentIndex.toFloat() / (totalCount - 1) else 0f
+    LaunchedEffect(currentIndex) {
+        if (pendingIndex == currentIndex) pendingIndex = null
+    }
+    // 이동 요청이 무시되는 경우(범위 밖 등)에도 막대가 멈춰 있지 않게 잠시 뒤 해제
+    LaunchedEffect(pendingIndex) {
+        if (pendingIndex != null) {
+            kotlinx.coroutines.delay(1500)
+            pendingIndex = null
+        }
+    }
+
+    fun indexAt(progress: Float): Int =
+        (progress * (latestTotal - 1)).roundToInt().coerceIn(0, latestTotal - 1)
+
+    fun progressOf(index: Int): Float =
+        if (latestTotal > 1) index.toFloat() / (latestTotal - 1) else 0f
+
+    fun seek(index: Int) {
+        pendingIndex = index
+        latestOnSeek(index)
+    }
+
+    val progress = when {
+        isDragging -> dragProgress
+        pendingIndex != null -> progressOf(pendingIndex!!)
+        else -> progressOf(currentIndex)
     }
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
-        animationSpec = tween(if (isDragging) 0 else 200),
+        animationSpec = tween(if (isDragging || pendingIndex != null) 0 else 200),
         label = "progress"
     )
 
@@ -663,6 +691,22 @@ private fun ModernSeekBar(
     )
 
     Column(modifier = modifier) {
+        // 끄는 동안 어느 청크로 가는지 보여줌
+        Box(modifier = Modifier.fillMaxWidth().height(22.dp)) {
+            if (isDragging) {
+                Text(
+                    text = "${indexAt(dragProgress) + 1} / $totalCount",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = Ink,
+                    modifier = Modifier.offset {
+                        val labelHalf = with(density) { 28.dp.toPx() }
+                        val x = (trackWidth * dragProgress - labelHalf)
+                            .coerceIn(0f, (trackWidth - 2 * labelHalf).coerceAtLeast(0f))
+                        IntOffset(x.roundToInt(), 0)
+                    }
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -670,24 +714,24 @@ private fun ModernSeekBar(
                 .onSizeChanged { trackWidth = it.width.toFloat() }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
-                        val newProgress = (offset.x / trackWidth).coerceIn(0f, 1f)
-                        val targetIndex = (newProgress * (totalCount - 1)).roundToInt()
-                        onSeek(targetIndex)
+                        if (trackWidth <= 0f) return@detectTapGestures
+                        seek(indexAt((offset.x / trackWidth).coerceIn(0f, 1f)))
                     }
                 }
                 .pointerInput(Unit) {
-                    detectDragGestures(
+                    // 가로로 끌 때만 반응 (세로 스크롤과 다투지 않게)
+                    detectHorizontalDragGestures(
                         onDragStart = { offset ->
                             isDragging = true
                             dragProgress = (offset.x / trackWidth).coerceIn(0f, 1f)
                         },
-                        onDrag = { change, _ ->
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
                             dragProgress = (change.position.x / trackWidth).coerceIn(0f, 1f)
                         },
                         onDragEnd = {
-                            val targetIndex = (dragProgress * (totalCount - 1)).roundToInt()
-                            onSeek(targetIndex)
                             isDragging = false
+                            seek(indexAt(dragProgress))
                         },
                         onDragCancel = {
                             isDragging = false
