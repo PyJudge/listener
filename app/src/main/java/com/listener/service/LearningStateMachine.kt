@@ -56,35 +56,57 @@ class LearningStateMachine @Inject constructor() {
     private fun normalizeStateForPlayMode(newMode: PlayMode) {
         val currentState = _state.value
 
-        val newState = when (newMode) {
-            PlayMode.NORMAL -> when (currentState) {
+        // 일시정지 중에 모드를 바꾸면 재개할 때 돌아갈 상태도 새 모드에 맞춰야 함
+        // (안 하면 LRLR 모드에서 LR의 Gap으로 재개돼 Gap 타이머만 끝없이 반복됨)
+        if (currentState == LearningState.Paused) {
+            val mapped = mapStateForMode(previousState, newMode).let {
+                // 재개할 곳이 없어지면(Idle) 현재 청크를 처음부터 다시 듣기
+                if (it == LearningState.Idle) firstPlayingState(newMode) else it
+            }
+            if (mapped != previousState) {
+                previousState = mapped
+                if (!isGapState(mapped)) {
+                    wasInGapState = false
+                    pausedGapTimeMs = 0L
+                }
+            }
+            return
+        }
+
+        val newState = mapStateForMode(currentState, newMode)
+        if (newState != currentState) {
+            setState(newState)
+        }
+    }
+
+    private fun firstPlayingState(mode: PlayMode): LearningState =
+        if (mode == PlayMode.LRLR) LearningState.PlayingFirst else LearningState.Playing
+
+    private fun mapStateForMode(state: LearningState, newMode: PlayMode): LearningState =
+        when (newMode) {
+            PlayMode.NORMAL -> when (state) {
                 is LearningState.Playing,
                 is LearningState.PlayingFirst,
                 is LearningState.PlayingSecond -> LearningState.Playing
                 is LearningState.Gap,
                 is LearningState.GapWithRecording,
                 is LearningState.PlaybackRecording -> LearningState.Idle
-                else -> currentState
+                else -> state
             }
-            PlayMode.LR -> when (currentState) {
+            PlayMode.LR -> when (state) {
                 is LearningState.Playing,
                 is LearningState.PlayingFirst,
                 is LearningState.PlayingSecond -> LearningState.Playing
                 is LearningState.GapWithRecording -> LearningState.Gap
                 is LearningState.PlaybackRecording -> LearningState.Idle
-                else -> currentState
+                else -> state
             }
-            PlayMode.LRLR -> when (currentState) {
+            PlayMode.LRLR -> when (state) {
                 is LearningState.Playing -> LearningState.PlayingFirst
                 is LearningState.Gap -> LearningState.GapWithRecording
-                else -> currentState
+                else -> state
             }
         }
-
-        if (newState != currentState) {
-            setState(newState)
-        }
-    }
 
     /**
      * 상태 변경 리스너 설정

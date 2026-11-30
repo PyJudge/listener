@@ -23,6 +23,7 @@ data class AppSettings(
     val defaultGapRatio: Float = 0.4f,
     val playMode: String = "LR", // "NORMAL" | "LR" | "LRLR"
     val autoRecordingEnabled: Boolean = true,
+    val bluetoothMicEnabled: Boolean = true,
 
     // Transcription
     val transcriptionLanguage: String = "en",
@@ -56,6 +57,7 @@ class SettingsRepository @Inject constructor(
         val DEFAULT_GAP_RATIO = floatPreferencesKey("default_gap_ratio")
         val PLAY_MODE = stringPreferencesKey("play_mode")
         val AUTO_RECORDING_ENABLED = booleanPreferencesKey("auto_recording_enabled")
+        val BLUETOOTH_MIC_ENABLED = booleanPreferencesKey("bluetooth_mic_enabled")
         val TRANSCRIPTION_LANGUAGE = stringPreferencesKey("transcription_language")
         val MIN_CHUNK_MS = longPreferencesKey("min_chunk_ms")
         val SENTENCE_ONLY = booleanPreferencesKey("sentence_only")
@@ -77,6 +79,7 @@ class SettingsRepository @Inject constructor(
                 defaultGapRatio = prefs[Keys.DEFAULT_GAP_RATIO] ?: 0.4f,
                 playMode = prefs[Keys.PLAY_MODE] ?: "LR",
                 autoRecordingEnabled = prefs[Keys.AUTO_RECORDING_ENABLED] ?: true,
+                bluetoothMicEnabled = prefs[Keys.BLUETOOTH_MIC_ENABLED] ?: true,
                 transcriptionLanguage = prefs[Keys.TRANSCRIPTION_LANGUAGE] ?: "en",
                 minChunkMs = prefs[Keys.MIN_CHUNK_MS] ?: 1200L,
                 sentenceOnly = prefs[Keys.SENTENCE_ONLY] ?: true,
@@ -104,6 +107,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setPlayMode(mode: String) {
         dataStore.edit { it[Keys.PLAY_MODE] = mode }
+    }
+
+    suspend fun setBluetoothMicEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.BLUETOOTH_MIC_ENABLED] = enabled }
     }
 
     suspend fun setAutoRecordingEnabled(enabled: Boolean) {

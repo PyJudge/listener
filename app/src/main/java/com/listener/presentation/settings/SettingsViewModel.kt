@@ -83,6 +83,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setBluetoothMic(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setBluetoothMicEnabled(enabled)
+        }
+    }
+
     fun setAutoRecording(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoRecordingEnabled(enabled)

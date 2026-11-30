@@ -110,6 +110,13 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.setAutoRecording(it) }
                     )
                     GroupDivider()
+                    SwitchRow(
+                        title = "블루투스 마이크로 녹음",
+                        subtitle = "이어폰 마이크를 먼저 씁니다. 녹음하는 동안은 이어폰 음질이 잠깐 낮아집니다",
+                        checked = settings.bluetoothMicEnabled,
+                        onCheckedChange = { viewModel.setBluetoothMic(it) }
+                    )
+                    GroupDivider()
                     SliderRow(
                         title = "청크 글자 크기",
                         value = settings.chunkFontSize.toFloat(),

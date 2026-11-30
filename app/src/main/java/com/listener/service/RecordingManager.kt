@@ -79,6 +79,17 @@ class RecordingManager @Inject constructor(
     // BUG-H3 Fix: Mutex로 동시성 보호
     private val recordingMutex = Mutex()
 
+    /**
+     * 블루투스 이어폰이 연결돼 있으면 이어폰 마이크로 녹음 (설정 "블루투스 마이크로 녹음")
+     * PlaybackService가 설정값을 반영한다
+     */
+    @Volatile
+    var preferBluetoothMic: Boolean = true
+
+    // 테스트(가짜 Context)에서 AudioManager를 만들지 않도록 실제로 쓸 때 생성
+    private val bluetoothMicRouterLazy = lazy { BluetoothMicRouter(context) }
+    private val bluetoothMicRouter by bluetoothMicRouterLazy
+
     // BUG-C2 Fix: WakeLock으로 화면 꺼짐 시 CPU 유지
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private var wakeLock: PowerManager.WakeLock? = null
@@ -159,25 +170,40 @@ class RecordingManager @Inject constructor(
                     // BUG-C2 Fix: WakeLock 획득 (녹음 시작 전)
                     acquireWakeLock()
 
+                    // 블루투스 이어폰이 있으면 그 마이크를 먼저 쓰고, 안 되면 휴대폰 마이크로
+                    val viaBluetooth = if (preferBluetoothMic) {
+                        bluetoothMicRouter.acquire()
+                    } else {
+                        bluetoothMicRouter.release()
+                        false
+                    }
+
                     mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         MediaRecorder(context)
                     } else {
                         @Suppress("DEPRECATION")
                         MediaRecorder()
                     }.apply {
-                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                        // 블루투스 통화 연결로 받는 소리는 VOICE_COMMUNICATION 경로가 안정적
+                        setAudioSource(
+                            if (viaBluetooth) MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                            else MediaRecorder.AudioSource.MIC
+                        )
                         setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                         setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                         setAudioSamplingRate(22050)
                         setAudioEncodingBitRate(64000)
                         setAudioChannels(1)
                         setOutputFile(currentFilePath)
+                        if (viaBluetooth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            bluetoothMicRouter.inputDevice?.let { setPreferredDevice(it) }
+                        }
                         prepare()
                         start()
                     }
 
                     isRecording = true
-                    Log.d(TAG, "startRecording: Started recording to $currentFilePath")
+                    Log.d(TAG, "startRecording: Started recording to $currentFilePath (bluetooth=$viaBluetooth)")
                     true
                 } catch (e: Exception) {
                     Log.e(TAG, "startRecording: Failed", e)
@@ -185,6 +211,7 @@ class RecordingManager @Inject constructor(
                     mediaRecorder?.release()
                     mediaRecorder = null
                     isRecording = false
+                    releaseBluetoothMic()
                     releaseWakeLockSafely()  // BUG-C2 Fix: 실패 시 WakeLock 해제
                     false
                 }
@@ -224,6 +251,8 @@ class RecordingManager @Inject constructor(
                 } finally {
                     // BUG-C2 Fix: 항상 WakeLock 해제 (try/finally 패턴)
                     releaseWakeLockSafely()
+                    // 녹음이 끝나면 블루투스를 고음질 재생 경로로 되돌림
+                    releaseBluetoothMic()
                 }
             }
         }
@@ -259,6 +288,7 @@ class RecordingManager @Inject constructor(
             isPaused = false  // B2: 일시정지 상태 리셋
         } finally {
             releaseWakeLockSafely()
+            releaseBluetoothMic()
         }
     }
 
@@ -270,6 +300,11 @@ class RecordingManager @Inject constructor(
      * - 타임아웃 설정 (10분)
      * - 하드코딩된 태그 사용
      */
+    private fun releaseBluetoothMic() {
+        // 블루투스 경로를 한 번도 안 썼으면 AudioManager를 건드리지 않음
+        if (bluetoothMicRouterLazy.isInitialized()) bluetoothMicRouter.release()
+    }
+
     private fun acquireWakeLock() {
         try {
             if (wakeLock == null) {

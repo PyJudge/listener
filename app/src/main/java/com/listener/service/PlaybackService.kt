@@ -60,6 +60,9 @@ class PlaybackService : MediaSessionService() {
     @Inject
     lateinit var recentLearningDao: RecentLearningDao
 
+    @Inject
+    lateinit var settingsRepository: com.listener.data.repository.SettingsRepository
+
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -160,6 +163,11 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(pendingIntent)
             .setCallback(mediaSessionCallback)
             .build()
+
+        // 설정 "블루투스 마이크로 녹음"을 녹음기에 반영
+        serviceScope.launch {
+            settingsRepository.settings.collect { recordingManager.preferBluetoothMic = it.bluetoothMicEnabled }
+        }
     }
 
     /**

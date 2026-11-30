@@ -269,4 +269,47 @@ class LearningStateMachineTest {
         stateMachine.updateSettings(LearningSettings(playMode = PlayMode.LR))
         assertEquals(LearningState.Idle, stateMachine.state.value)
     }
+
+    // 일시정지 중 모드 변경
+
+    @Test
+    fun `switching LR to LRLR while paused in Gap resumes into GapWithRecording`() {
+        stateMachine.updateSettings(LearningSettings(playMode = PlayMode.LR))
+        stateMachine.play()
+        stateMachine.onPlaybackComplete() // Gap
+        stateMachine.pauseWithGapTime(1000L)
+
+        stateMachine.updateSettings(LearningSettings(playMode = PlayMode.LRLR))
+        val result = stateMachine.resumeWithGapInfo()
+
+        assertEquals(LearningState.GapWithRecording, stateMachine.state.value)
+        assertEquals(true, result.wasInGap)
+    }
+
+    @Test
+    fun `switching LRLR to LR while paused in GapWithRecording resumes into Gap`() {
+        stateMachine.updateSettings(LearningSettings(playMode = PlayMode.LRLR))
+        stateMachine.play()
+        stateMachine.onPlaybackComplete() // GapWithRecording
+        stateMachine.pauseWithGapTime(1000L)
+
+        stateMachine.updateSettings(LearningSettings(playMode = PlayMode.LR))
+        stateMachine.resumeWithGapInfo()
+
+        assertEquals(LearningState.Gap, stateMachine.state.value)
+    }
+
+    @Test
+    fun `switching to NORMAL while paused in Gap resumes by replaying the chunk`() {
+        stateMachine.updateSettings(LearningSettings(playMode = PlayMode.LR))
+        stateMachine.play()
+        stateMachine.onPlaybackComplete() // Gap
+        stateMachine.pauseWithGapTime(1000L)
+
+        stateMachine.updateSettings(LearningSettings(playMode = PlayMode.NORMAL))
+        val result = stateMachine.resumeWithGapInfo()
+
+        assertEquals(LearningState.Playing, stateMachine.state.value)
+        assertEquals(false, result.wasInGap)
+    }
 }
